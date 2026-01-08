@@ -3,27 +3,28 @@ import { useFocusEffect } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
 import React, { useCallback, useState } from 'react';
 import {
-  Alert,
-  Dimensions,
-  Keyboard,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  TouchableWithoutFeedback,
-  View,
+    Alert,
+    Dimensions,
+    Keyboard,
+    Modal,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    TouchableWithoutFeedback,
+    View,
 } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
+import CustomAlert, { AlertButton } from '../../components/ui/CustomAlert';
 import SuccessModal from '../../components/ui/SuccessModal';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { supabase } from '../../lib/supabase';
-import { colors } from '../../theme/colors';
-import { UnpaidClientsChart } from '../../components/stats/UnpaidClientsChart';
-import { PaymentChartData, PaymentChartViewMode } from '../../types/paymentTracking';
 import { paymentTrackingService } from '../../services/paymentTrackingService';
+import { colors } from '../../theme/colors';
+import { PaymentChartData, PaymentChartViewMode } from '../../types/paymentTracking';
 
 const { width } = Dimensions.get('window');
 const GRAPH_WIDTH = width - 96; // Leave space for Y-axis labels
@@ -51,6 +52,7 @@ interface DailyRevenue {
 
 export default function PaymentAlertsScreen({ navigation }: any) {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [totalCollected, setTotalCollected] = useState(0);
   const [totalOverdue, setTotalOverdue] = useState(0);
   const [overdueClients, setOverdueClients] = useState<Client[]>([]);
@@ -81,6 +83,32 @@ export default function PaymentAlertsScreen({ navigation }: any) {
   const [paymentChartLevel, setPaymentChartLevel] = useState<'categories' | 'subcategories' | 'clients'>('categories');
   const [paymentBreadcrumb, setPaymentBreadcrumb] = useState<string | null>(null);
   const [loadingPaymentData, setLoadingPaymentData] = useState(false);
+
+  // Custom Alert State
+  const [alertConfig, setAlertConfig] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    buttons?: AlertButton[];
+  }>({
+    visible: false,
+    title: '',
+    message: '',
+  });
+
+  const hideAlert = () => {
+    setAlertConfig(prev => ({ ...prev, visible: false }));
+  };
+
+  const showAlert = (title: string, message: string, buttons?: AlertButton[]) => {
+    setAlertConfig({
+      visible: true,
+      title,
+      title,
+      message,
+      buttons: buttons || [{ text: t('common.ok'), onPress: hideAlert }],
+    });
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -144,7 +172,11 @@ export default function PaymentAlertsScreen({ navigation }: any) {
         const dateStr = date.toISOString().split('T')[0];
 
         const dayRevenue = (paidPayments || [])
-          .filter((p) => p.payment_date === dateStr)
+          .filter((p) => {
+            // Extract just the date part from payment_date (YYYY-MM-DD)
+            const paymentDateOnly = p.payment_date?.split('T')[0] || p.payment_date;
+            return paymentDateOnly === dateStr;
+          })
           .reduce((sum, p) => sum + p.amount, 0);
 
         last14Days.push({
@@ -169,7 +201,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
       const overdue = (clients || []).reduce((sum, c) => sum + c.balance_owed, 0);
       setTotalOverdue(overdue);
     } catch (error: any) {
-      Alert.alert('Error', error.message);
+      showAlert('Error', error.message);
     } finally {
       setLoading(false);
     }
@@ -332,7 +364,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
 
   const handleAddPayment = async () => {
     if (!selectedClient || !amount) {
-      Alert.alert('Error', 'Please select a client and enter an amount');
+      showAlert('Error', t('payment.errorSelectClient'));
       return;
     }
 
@@ -364,7 +396,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
 
   const handleAddOverdue = async () => {
     if (!selectedClient || !amount) {
-      Alert.alert('Error', 'Please select a client and enter an amount');
+      showAlert('Error', t('payment.errorSelectClient'));
       return;
     }
 
@@ -395,14 +427,16 @@ export default function PaymentAlertsScreen({ navigation }: any) {
   };
 
   const handleMarkPaid = async (clientId: string, clientName: string, amount: number) => {
-    Alert.alert(
-      'Mark as Paid',
-      `Mark ${amount} zł from ${clientName} as paid?`,
+    showAlert(
+      t('payment.markPaid'),
+      t('payment.markConfirmMessage').replace('{0}', amount.toString()).replace('{1}', clientName),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel', onPress: hideAlert },
         {
-          text: 'Mark Paid',
+          text: t('payment.markPaid'),
+          style: 'default', // Using default green style instead of destructive
           onPress: async () => {
+            hideAlert();
             try {
               // Add paid payment
               const { error: paymentError } = await supabase.from('payments').insert({
@@ -427,7 +461,8 @@ export default function PaymentAlertsScreen({ navigation }: any) {
               setShowMarkPaidSuccessModal(true);
               fetchData();
             } catch (error: any) {
-              Alert.alert('Error', error.message);
+              // We can show alert again if error happens
+               setTimeout(() => showAlert('Error', error.message), 500);
             }
           },
         },
@@ -448,13 +483,12 @@ export default function PaymentAlertsScreen({ navigation }: any) {
   const dismissKeyboard = () => Keyboard.dismiss();
 
   return (
-    <TouchableWithoutFeedback onPress={dismissKeyboard} accessible={false}>
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
         <View>
-          <Text style={styles.title}>Payments</Text>
-          <Text style={styles.subtitle}>Track your revenue</Text>
+          <Text style={styles.title}>{t('payment.screenTitle')}</Text>
+          <Text style={styles.subtitle}>{t('payment.screenSubtitle')}</Text>
         </View>
         <TouchableOpacity
           style={styles.addButton}
@@ -472,6 +506,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
         style={styles.content} 
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        onScrollBeginDrag={dismissKeyboard}
       >
         {/* Stats Cards */}
         <View style={styles.statsContainer}>
@@ -480,7 +515,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
               <Ionicons name="cash" size={28} color={colors.primary} />
             </View>
             <View style={styles.statInfo}>
-              <Text style={styles.statLabel}>Total Collected</Text>
+              <Text style={styles.statLabel}>{t('payment.totalCollected')}</Text>
               <Text style={styles.statValue}>{totalCollected} zł</Text>
             </View>
           </Animated.View>
@@ -490,7 +525,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
               <Ionicons name="time" size={28} color={colors.warning} />
             </View>
             <View style={styles.statInfo}>
-              <Text style={styles.statLabel}>Overdue</Text>
+              <Text style={styles.statLabel}>{t('payment.overdue')}</Text>
               <Text style={[styles.statValue, { color: colors.warning }]}>
                 {totalOverdue} zł
           </Text>
@@ -500,7 +535,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
 
         {/* Revenue Graph */}
         <Animated.View entering={FadeInDown.delay(200)} style={styles.graphCard}>
-          <Text style={styles.graphTitle}>Revenue (Last 2 Weeks)</Text>
+          <Text style={styles.graphTitle}>{t('payment.revenueTitle')}</Text>
 
           <View style={styles.graphContainer}>
             <Svg width={GRAPH_WIDTH + Y_AXIS_WIDTH} height={GRAPH_HEIGHT} style={styles.graph}>
@@ -569,37 +604,17 @@ export default function PaymentAlertsScreen({ navigation }: any) {
 
           {maxRevenue > 0 && (
             <Text style={styles.graphBest}>
-              Best day: {Math.max(...revenueData.map(d => d.amount))} zł
+              {t('payment.bestDay').replace('{0}', Math.max(...revenueData.map(d => d.amount)).toString())} zł
             </Text>
           )}
         </Animated.View>
 
-        {/* Unpaid Clients This Month */}
-        <Animated.View entering={FadeInDown.delay(250)} style={styles.graphCard}>
-          <Text style={styles.graphTitle}>Nieopłaceni Klienci w tym miesiącu</Text>
-          <UnpaidClientsChart
-            data={paymentChartData}
-            viewMode={paymentViewMode}
-            onViewModeChange={handlePaymentViewModeChange}
-            onBarPress={handlePaymentBarPress}
-            loading={loadingPaymentData}
-            selectedCategory={
-              selectedSubcategoryForPayment?.id ||
-              selectedCategoryForPayment?.id ||
-              null
-            }
-            onBackPress={handlePaymentBackPress}
-            level={paymentChartLevel}
-            breadcrumbLabel={paymentBreadcrumb}
-          />
-        </Animated.View>
 
-        {/* Overdue Clients */}
         {overdueClients.length > 0 && (
           <Animated.View entering={FadeInDown.delay(300)} style={styles.overdueSection}>
             <View style={styles.overdueSectionHeader}>
-              <Text style={styles.overdueSectionTitle}>Overdue Payments</Text>
-              <Text style={styles.overdueCount}>{overdueClients.length} clients</Text>
+              <Text style={styles.overdueSectionTitle}>{t('payment.overduePayments')}</Text>
+              <Text style={styles.overdueCount}>{overdueClients.length} {t('clients.clientCountSuffix')}</Text>
             </View>
 
             {overdueClients.map((client, index) => (
@@ -623,7 +638,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
                   style={styles.markPaidButton}
                   onPress={() => handleMarkPaid(client.id, client.name, client.balance_owed)}
                 >
-                  <Text style={styles.markPaidButtonText}>Mark Paid</Text>
+                  <Text style={styles.markPaidButtonText}>{t('payment.markPaid')}</Text>
                 </TouchableOpacity>
               </Animated.View>
             ))}
@@ -634,9 +649,9 @@ export default function PaymentAlertsScreen({ navigation }: any) {
         {overdueClients.length === 0 && totalCollected === 0 && (
           <Animated.View entering={FadeInDown.delay(300)} style={styles.emptyState}>
             <Ionicons name="card-outline" size={64} color={colors.textSecondary} />
-            <Text style={styles.emptyStateText}>No payment data yet</Text>
+            <Text style={styles.emptyStateText}>{t('payment.noData')}</Text>
             <Text style={styles.emptyStateSubtext}>
-              Record your first payment to see stats
+              {t('payment.noDataDesc')}
             </Text>
           </Animated.View>
         )}
@@ -655,7 +670,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
           onPress={() => setShowPaymentOptions(false)}
         >
           <View style={styles.paymentOptionsModal}>
-            <Text style={styles.modalTitle}>Add Payment</Text>
+            <Text style={styles.modalTitle}>{t('payment.addPayment')}</Text>
             
             <TouchableOpacity
               style={styles.optionButton}
@@ -668,9 +683,9 @@ export default function PaymentAlertsScreen({ navigation }: any) {
               <View style={styles.optionIcon}>
                 <Ionicons name="cash" size={24} color={colors.primary} />
               </View>
-              <View style={styles.optionContent}>
-                <Text style={styles.optionTitle}>Add Payment</Text>
-                <Text style={styles.optionSubtitle}>Record a payment received</Text>
+                <View style={styles.optionContent}>
+                <Text style={styles.optionTitle}>{t('payment.addPayment')}</Text>
+                <Text style={styles.optionSubtitle}>{t('payment.addPaymentDesc')}</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
             </TouchableOpacity>
@@ -687,8 +702,8 @@ export default function PaymentAlertsScreen({ navigation }: any) {
                 <Ionicons name="time" size={24} color={colors.warning} />
               </View>
               <View style={styles.optionContent}>
-                <Text style={styles.optionTitle}>Add Overdue</Text>
-                <Text style={styles.optionSubtitle}>Add amount owed by client</Text>
+                <Text style={styles.optionTitle}>{t('payment.addOverdue')}</Text>
+                <Text style={styles.optionSubtitle}>{t('payment.addOverdueDesc')}</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
             </TouchableOpacity>
@@ -698,7 +713,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
               onPress={() => setShowPaymentOptions(false)}
               activeOpacity={0.8}
             >
-              <Text style={styles.cancelButtonText}>Cancel</Text>
+              <Text style={styles.cancelButtonText}>{t('common.cancel')}</Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
@@ -716,7 +731,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
           <TouchableWithoutFeedback onPress={() => {}} accessible={false}>
           <View style={styles.formModal}>
             <View style={styles.formHeader}>
-              <Text style={styles.formTitle}>Add Payment</Text>
+              <Text style={styles.formTitle}>{t('payment.addPayment')}</Text>
               <TouchableOpacity
                 onPress={() => {
                   setShowAddPaymentModal(false);
@@ -747,7 +762,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
               <Ionicons name="chevron-down-circle" size={24} color={colors.primary} />
             </TouchableOpacity>
 
-            <Text style={styles.formLabel}>Amount (zł)</Text>
+            <Text style={styles.formLabel}>{t('payment.amount')} (zł)</Text>
             <View style={styles.inputContainer}>
               <Ionicons name="cash" size={20} color={colors.textSecondary} style={styles.inputIcon} />
               <TextInput
@@ -765,7 +780,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
               onPress={handleAddPayment}
               activeOpacity={0.8}
             >
-              <Text style={styles.submitButtonText}>Add Payment</Text>
+              <Text style={styles.submitButtonText}>{t('payment.addPayment')}</Text>
             </TouchableOpacity>
           </View>
           </TouchableWithoutFeedback>
@@ -785,7 +800,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
           <TouchableWithoutFeedback onPress={() => {}} accessible={false}>
           <View style={styles.formModal}>
             <View style={styles.formHeader}>
-              <Text style={styles.formTitle}>Add Overdue</Text>
+              <Text style={styles.formTitle}>{t('payment.addOverdue')}</Text>
               <TouchableOpacity
                 onPress={() => {
                   setShowAddOverdueModal(false);
@@ -797,7 +812,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.formLabel}>Select Client</Text>
+            <Text style={styles.formLabel}>{t('payment.selectClient')}</Text>
             <TouchableOpacity
               style={styles.modernPicker}
               onPress={() => {
@@ -811,12 +826,12 @@ export default function PaymentAlertsScreen({ navigation }: any) {
                 <Ionicons name="person" size={22} color={selectedClient ? colors.primary : colors.textSecondary} />
               </View>
               <Text style={selectedClient ? styles.pickerTextSelected : styles.pickerPlaceholder}>
-                {selectedClient ? clients.find(c => c.id === selectedClient)?.name : 'Choose client...'}
+                {selectedClient ? clients.find(c => c.id === selectedClient)?.name : t('payment.chooseClient')}
               </Text>
               <Ionicons name="chevron-down-circle" size={24} color={colors.primary} />
             </TouchableOpacity>
 
-            <Text style={styles.formLabel}>Amount (zł)</Text>
+            <Text style={styles.formLabel}>{t('payment.amount')} (zł)</Text>
             <View style={styles.inputContainer}>
               <Ionicons name="time" size={20} color={colors.warning} style={styles.inputIcon} />
               <TextInput
@@ -834,7 +849,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
               onPress={handleAddOverdue}
               activeOpacity={0.8}
             >
-              <Text style={styles.submitButtonText}>Add Overdue</Text>
+              <Text style={styles.submitButtonText}>{t('payment.addOverdue')}</Text>
             </TouchableOpacity>
           </View>
           </TouchableWithoutFeedback>
@@ -854,7 +869,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
           <TouchableWithoutFeedback onPress={() => {}} accessible={false}>
           <View style={styles.clientSelectorModal}>
             <View style={styles.formHeader}>
-              <Text style={styles.formTitle}>Select Client</Text>
+              <Text style={styles.formTitle}>{t('payment.selectClient')}</Text>
               <TouchableOpacity
                 onPress={() => {
                   setShowClientSelector(false);
@@ -867,8 +882,8 @@ export default function PaymentAlertsScreen({ navigation }: any) {
 
             <Text style={styles.clientSelectorSubtitle}>
               {clientSelectorMode === 'payment' 
-                ? 'Choose a client to add payment'
-                : 'Choose a client to add overdue amount'}
+                ? t('payment.addPaymentDesc')
+                : t('payment.addOverdueDesc')}
             </Text>
 
             {/* Search Input */}
@@ -876,7 +891,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
               <Ionicons name="search" size={20} color={colors.textSecondary} />
               <TextInput
                 style={styles.searchInput}
-                placeholder="Search clients..."
+                placeholder={t('clients.searchPlaceholder')}
                 placeholderTextColor={colors.textSecondary}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
@@ -935,9 +950,9 @@ export default function PaymentAlertsScreen({ navigation }: any) {
               ).length === 0 && (
                 <View style={styles.emptySearchState}>
                   <Ionicons name="search-outline" size={48} color={colors.textSecondary} />
-                  <Text style={styles.emptySearchText}>No clients found</Text>
+                  <Text style={styles.emptySearchText}>{t('clients.noClientsFound')}</Text>
                   <Text style={styles.emptySearchSubtext}>
-                    {searchQuery ? 'Try a different search' : 'Add clients to get started'}
+                    {searchQuery ? t('clients.noClientsFound') : t('clients.addFirstClient')}
                   </Text>
                 </View>
               )}
@@ -964,8 +979,15 @@ export default function PaymentAlertsScreen({ navigation }: any) {
         message="Payment marked as paid!"
         onClose={() => setShowMarkPaidSuccessModal(false)}
       />
+
+      <CustomAlert
+        visible={alertConfig.visible}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        buttons={alertConfig.buttons}
+        onClose={hideAlert}
+      />
     </View>
-    </TouchableWithoutFeedback>
   );
 }
 

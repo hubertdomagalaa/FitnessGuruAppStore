@@ -2,28 +2,35 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
-  Linking,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+    Dimensions,
+    Linking,
+    Modal,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View
 } from 'react-native';
+import { Swipeable } from 'react-native-gesture-handler';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import CategoryOptionsModal from '../../components/ui/CategoryOptionsModal';
 import CreateCategoryModal from '../../components/ui/CreateCategoryModal';
+import CustomAlert, { AlertButton } from '../../components/ui/CustomAlert';
+import { GlassView } from '../../components/ui/GlassView';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLanguage } from '../../contexts/LanguageContext';
+import { useTheme } from '../../contexts/ThemeContext';
 import { categoryService } from '../../services/categoryService';
 import { clientService } from '../../services/clientService';
 import { paymentTrackingService } from '../../services/paymentTrackingService';
-import { colors } from '../../theme/colors';
 import { ClientCategory } from '../../types/category';
 import { formatMonthYear, getCurrentMonthYear } from '../../types/paymentTracking';
+
+const { width } = Dimensions.get('window');
+const COLUMN_WIDTH = (width - 48) / 2;
 
 interface Client {
   id: string;
@@ -36,9 +43,11 @@ interface Client {
 
 export default function ClientsScreen({ navigation }: any) {
   const { user } = useAuth();
+  const { t } = useLanguage();
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => getStyles(colors), [colors]);
   const [clients, setClients] = useState<Client[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [loading, setLoading] = useState(true);
 
   // State dla kategorii
   const [categories, setCategories] = useState<ClientCategory[]>([]);
@@ -53,25 +62,41 @@ export default function ClientsScreen({ navigation }: any) {
   const [editingCategory, setEditingCategory] = useState<ClientCategory | null>(null);
   const [parentForSubcategory, setParentForSubcategory] = useState<ClientCategory | null>(null);
 
-  useEffect(() => {
-    if (user) {
-      fetchClients();
-      fetchCategories();
-    }
-  }, [user]);
+  // Custom Alert state
+  const [alertConfig, setAlertConfig] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    buttons?: AlertButton[];
+  }>({
+    visible: false,
+    title: '',
+    message: '',
+  });
 
-  useFocusEffect(
-    useCallback(() => {
-      if (user) {
-        fetchClients();
-        fetchCategories();
+  const hideAlert = useCallback(() => {
+    setAlertConfig(prev => ({ ...prev, visible: false }));
+  }, []);
+
+  const showAlert = useCallback((title: string, message: string, buttons?: AlertButton[]) => {
+    const processedButtons = buttons?.map(btn => ({
+      ...btn,
+      onPress: () => {
+        if (btn.onPress) btn.onPress();
+        hideAlert();
       }
-    }, [user])
-  );
+    })) || [{ text: 'OK', style: 'default', onPress: () => hideAlert() }];
 
-  const fetchClients = async () => {
+    setAlertConfig({
+      visible: true,
+      title,
+      message,
+      buttons: processedButtons,
+    });
+  }, [hideAlert]);
+
+  const fetchClients = useCallback(async () => {
     if (!user) return;
-    setLoading(true);
     const data = await clientService.getClients(user.id);
     
     // Pobierz kategorie i status płatności dla każdego klienta
@@ -85,8 +110,6 @@ export default function ClientsScreen({ navigation }: any) {
         // Status płatności
         const { has_paid } = await paymentTrackingService.getClientPaymentStatus(client.id);
         
-        console.log(`Client "${client.name}" - categories:`, categoryIds, 'has_paid:', has_paid);
-        
         return {
           ...client,
           has_paid,
@@ -96,14 +119,9 @@ export default function ClientsScreen({ navigation }: any) {
     
     setClients(clientsWithPaymentStatus);
     setClientCategoryIds(categoryMap);
-    
-    console.log('Total clients:', clientsWithPaymentStatus.length);
-    console.log('Category map size:', categoryMap.size);
-    
-    setLoading(false);
-  };
+  }, [user]);
 
-  const fetchCategories = async () => {
+  const fetchCategories = useCallback(async () => {
     if (!user) return;
     // Pobierz WSZYSTKIE kategorie (główne + podkategorie)
     const { data } = await categoryService.getAllCategories(user.id);
@@ -119,11 +137,27 @@ export default function ClientsScreen({ navigation }: any) {
       
       setCategories(mainCats);
     }
-  };
+  }, [user]);
 
-  const handleCall = (phone?: string) => {
+  useEffect(() => {
+    if (user) {
+      fetchClients();
+      fetchCategories();
+    }
+  }, [user, fetchClients, fetchCategories]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (user) {
+        fetchClients();
+        fetchCategories();
+      }
+    }, [user, fetchClients, fetchCategories])
+  );
+
+    const handleCall = (phone?: string) => {
     if (!phone) {
-      Alert.alert('No Phone', 'This client does not have a phone number.');
+      showAlert(t('clients.noPhoneAlertTitle'), t('clients.noPhoneAlertMessage'));
       return;
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -150,9 +184,9 @@ export default function ClientsScreen({ navigation }: any) {
     });
 
     if (error) {
-      Alert.alert('Błąd', 'Nie udało się utworzyć kategorii');
+      showAlert(t('category.createError'), t('category.createError'));
     } else {
-      Alert.alert('Sukces', 'Kategoria utworzona!');
+      showAlert(t('category.createSuccess'), t('category.createSuccess'));
       fetchCategories();
       setParentForSubcategory(null);
     }
@@ -169,9 +203,9 @@ export default function ClientsScreen({ navigation }: any) {
     const { error } = await categoryService.updateCategory(editingCategory.id, data);
 
     if (error) {
-      Alert.alert('Błąd', 'Nie udało się zaktualizować kategorii');
+      showAlert(t('category.updateError'), t('category.updateError'));
     } else {
-      Alert.alert('Sukces', 'Kategoria zaktualizowana!');
+      showAlert(t('category.updateSuccess'), t('category.updateSuccess'));
       fetchCategories();
       setEditingCategory(null);
     }
@@ -180,20 +214,20 @@ export default function ClientsScreen({ navigation }: any) {
   const handleDeleteCategory = () => {
     if (!selectedCategoryForAction) return;
 
-    Alert.alert(
-      'Usuń kategorię',
-      `Czy na pewno chcesz usunąć "${selectedCategoryForAction.name}"?`,
+    showAlert(
+      t('category.deleteTitle'),
+      t('category.deleteConfirm').replace('{0}', selectedCategoryForAction.name),
       [
-        { text: 'Anuluj', style: 'cancel' },
+        { text: 'Cancel', style: 'cancel' }, 
         {
-          text: 'Usuń',
+          text: t('category.deleteTitle'),
           style: 'destructive',
           onPress: async () => {
             const { error } = await categoryService.deleteCategory(selectedCategoryForAction.id);
             if (error) {
-              Alert.alert('Błąd', 'Nie udało się usunąć kategorii');
+              showAlert(t('category.deleteError'), t('category.deleteError'));
             } else {
-              Alert.alert('Sukces', 'Kategoria usunięta');
+              showAlert(t('category.deleteSuccess'), t('category.deleteSuccess'));
               fetchCategories();
               setShowOptionsModal(false);
               setSelectedCategoryForAction(null);
@@ -210,7 +244,7 @@ export default function ClientsScreen({ navigation }: any) {
   const handleToggleClientCategory = async (clientId: string, categoryId: string) => {
     const { error } = await categoryService.toggleClientCategory(clientId, categoryId);
     if (error) {
-      Alert.alert('Błąd', 'Nie udało się zaktualizować');
+      showAlert('Error', 'Nie udało się zaktualizować');
     } else {
       fetchClients();
       fetchCategories();
@@ -228,13 +262,16 @@ export default function ClientsScreen({ navigation }: any) {
     
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     
-    Alert.alert(
-      newStatus ? 'Oznacz jako zapłacone' : 'Oznacz jako nieopłacone',
-      `Czy na pewno chcesz oznaczyć ${client.name} jako ${newStatus ? 'zapłaconego' : 'nieopłaconego'} za ${formatMonthYear(year, month)}?`,
+    showAlert(
+      t('payment.markConfirmTitle'),
+      t('payment.markConfirmMessage')
+        .replace('{0}', client.name)
+        .replace('{1}', newStatus ? t('payment.statusPaid') : t('payment.statusUnpaid'))
+        .replace('{2}', formatMonthYear(year, month)),
       [
-        { text: 'Anuluj', style: 'cancel' },
+        { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Potwierdź',
+          text: t('payment.confirm'),
           onPress: async () => {
             const { error } = await paymentTrackingService.toggleClientPaymentStatus(
               user.id,
@@ -243,9 +280,11 @@ export default function ClientsScreen({ navigation }: any) {
             );
             
             if (error) {
-              Alert.alert('Błąd', 'Nie udało się zaktualizować statusu płatności');
+              showAlert(t('payment.updateError'), t('payment.updateError'));
             } else {
-              Alert.alert('Sukces', `${client.name} został oznaczony jako ${newStatus ? 'zapłacony' : 'nieopłacony'}`);
+              showAlert(t('payment.updateSuccess'), t('payment.updateSuccess')
+                .replace('{0}', client.name)
+                .replace('{1}', newStatus ? t('payment.statusPaid') : t('payment.statusUnpaid')));
               fetchClients(); // Odśwież listę
             }
           },
@@ -270,21 +309,11 @@ export default function ClientsScreen({ navigation }: any) {
       // Wybrana kategoria - pokaż tylko klientów z tej kategorii
       const clientCategories = clientCategoryIds.get(client.id) || [];
       const isInCategory = clientCategories.includes(selectedCategory);
-      
-      // Debug log
-      console.log('Client:', client.name, 'Categories:', clientCategories, 'Selected:', selectedCategory, 'Match:', isInCategory);
-      
       return isInCategory;
-    } else {
-      // "Wszystkie" - pokaż TYLKO klientów BEZ żadnej kategorii (prywatne lekcje)
-      const clientCategories = clientCategoryIds.get(client.id) || [];
-      const hasNoCategories = clientCategories.length === 0;
-      
-      // Debug log
-      console.log('Client:', client.name, 'Categories:', clientCategories, 'Has no categories:', hasNoCategories);
-      
-      return hasNoCategories;
     }
+
+    // Jeśli nie wybrano kategorii (selectedCategory === null), pokaż wszystkich klientów
+    return true;
   });
 
   return (
@@ -292,8 +321,8 @@ export default function ClientsScreen({ navigation }: any) {
       {/* Header */}
       <View style={styles.header}>
         <View>
-          <Text style={styles.title}>Clients</Text>
-          <Text style={styles.subtitle}>{clients.length} total clients</Text>
+          <Text style={styles.title}>{t('clients.title')}</Text>
+          <Text style={styles.subtitle}>{t('clients.subtitle').replace('{0}', clients.length.toString())}</Text>
         </View>
         <View style={styles.headerButtons}>
           <TouchableOpacity
@@ -315,7 +344,7 @@ export default function ClientsScreen({ navigation }: any) {
         </View>
       </View>
 
-      {/* Kategorie */}
+      {/* Kategorie - Horizontal Pills */}
       {categories.length > 0 && (
         <ScrollView
           horizontal
@@ -326,71 +355,86 @@ export default function ClientsScreen({ navigation }: any) {
           {/* Wszystkie */}
           <TouchableOpacity
             style={[
-              styles.categoryTile,
-              !selectedCategory && styles.categoryTileSelected,
+              styles.categoryChip,
+              !selectedCategory && styles.categoryChipSelected,
             ]}
             onPress={() => setSelectedCategory(null)}
+            activeOpacity={0.7}
           >
-            <Text style={styles.categoryName}>Wszystkie</Text>
-            <Text style={styles.categoryCount}>{clients.length}</Text>
+            <Text style={[
+              styles.categoryChipText,
+              !selectedCategory && styles.categoryChipTextSelected
+            ]}>{t('clients.allCategories')}</Text>
+            <View style={[
+              styles.categoryChipBadge,
+              !selectedCategory && styles.categoryChipBadgeSelected
+            ]}>
+              <Text style={[
+                styles.categoryChipBadgeText,
+                !selectedCategory && styles.categoryChipBadgeTextSelected
+              ]}>{clients.length}</Text>
+            </View>
           </TouchableOpacity>
 
-          {/* TYLKO Kategorie Główne (bez podkategorii) */}
-          {categories.map((category) => (
-            <TouchableOpacity
-              key={category.id}
-              style={[
-                styles.categoryTile,
-                { borderColor: category.color },
-                selectedCategory === category.id && styles.categoryTileSelected,
-              ]}
-              onPress={() => setSelectedCategory(category.id)}
-              onLongPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                setSelectedCategoryForAction(category);
-                setShowOptionsModal(true);
-              }}
-            >
-              <Text style={styles.categoryName} numberOfLines={1}>
-                {category.name}
-              </Text>
-              {category.location && (
-                <Text style={styles.categoryLocation} numberOfLines={1}>
-                  {category.location}
-                </Text>
-              )}
-              <Text style={styles.categoryCount}>{category.client_count || 0}</Text>
-              
-              {/* Badge z liczbą podkategorii */}
-              {(category.subcategories?.length || 0) > 0 && (
-                <View style={styles.subcategoryBadge}>
-                  <Text style={styles.subcategoryBadgeText}>
-                    +{category.subcategories?.length}
-                  </Text>
-                </View>
-              )}
-
+          {/* Kategorie */}
+          {categories.map((category) => {
+            const isSelected = selectedCategory === category.id;
+            return (
               <TouchableOpacity
-                style={styles.categoryOptionsButton}
-                onPress={() => {
+                key={category.id}
+                style={[
+                  styles.categoryChip,
+                  isSelected && styles.categoryChipSelected,
+                ]}
+                onPress={() => setSelectedCategory(category.id)}
+                onLongPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                   setSelectedCategoryForAction(category);
                   setShowOptionsModal(true);
                 }}
+                activeOpacity={0.7}
               >
-                <Ionicons name="ellipsis-vertical" size={16} color="#666" />
+                <Text style={[
+                  styles.categoryChipText,
+                  isSelected && styles.categoryChipTextSelected
+                ]} numberOfLines={1}>
+                  {category.name}
+                </Text>
+                <View style={[
+                  styles.categoryChipBadge,
+                  isSelected && styles.categoryChipBadgeSelected
+                ]}>
+                  <Text style={[
+                    styles.categoryChipBadgeText,
+                    isSelected && styles.categoryChipBadgeTextSelected
+                  ]}>{category.client_count || 0}</Text>
+                </View>
               </TouchableOpacity>
-            </TouchableOpacity>
-          ))}
+            );
+          })}
+
+          {/* Add Category */}
+          <TouchableOpacity
+            style={styles.addCategoryChip}
+            onPress={() => {
+              setParentForSubcategory(null);
+              setEditingCategory(null);
+              setShowCreateModal(true);
+            }}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="add" size={18} color={colors.primary} />
+          </TouchableOpacity>
         </ScrollView>
       )}
 
       {/* Search */}
-      <View style={styles.searchContainer}>
+      <GlassView intensity={30} style={styles.searchContainer}>
         <Ionicons name="search" size={20} color={colors.textSecondary} style={styles.searchIcon} />
         <TextInput
           value={searchQuery}
           onChangeText={setSearchQuery}
-          placeholder="Search clients..."
+          placeholder={t('clients.searchPlaceholder')}
           placeholderTextColor={colors.textSecondary}
           style={styles.searchInput}
         />
@@ -399,7 +443,7 @@ export default function ClientsScreen({ navigation }: any) {
             <Ionicons name="close-circle" size={20} color={colors.textSecondary} />
           </TouchableOpacity>
         )}
-      </View>
+      </GlassView>
 
       {/* Podkategorie jako Lista Kafelków (gdy wybrana kategoria główna) */}
       {selectedCategory && (() => {
@@ -409,7 +453,7 @@ export default function ClientsScreen({ navigation }: any) {
         if (subcategories.length > 0) {
           return (
             <View style={styles.subcategoriesGrid}>
-              <Text style={styles.subcategoriesTitle}>Grupy w tej kategorii:</Text>
+              <Text style={styles.subcategoriesTitle}>{t('clients.subcategoriesTitle')}</Text>
               {subcategories.map((sub) => (
                 <TouchableOpacity
                   key={sub.id}
@@ -426,7 +470,7 @@ export default function ClientsScreen({ navigation }: any) {
                         {sub.name}
                       </Text>
                       <Text style={styles.subcategoryCardCountLarge}>
-                        {sub.client_count || 0} klientów
+                        {sub.client_count || 0} {t('clients.clientCountSuffix')}
                       </Text>
                     </View>
                   </View>
@@ -451,94 +495,97 @@ export default function ClientsScreen({ navigation }: any) {
       })()}
 
 
-      {/* Clients List */}
+      {/* Clients Grid */}
       <ScrollView
         style={styles.clientsList}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.clientsListContent}
+        contentContainerStyle={styles.clientsGridContent}
       >
-        {filteredClients.length > 0 ? (
-          filteredClients.map((client, index) => (
-            <Animated.View key={client.id} entering={FadeInUp.delay(index * 30).springify()}>
-              <TouchableOpacity
-                style={styles.clientCard}
-                onPress={() => navigation.navigate('ClientDetail', { clientId: client.id })}
-                onLongPress={() => handleTogglePaymentStatus(client)}
-                activeOpacity={0.8}
-              >
-                {/* Avatar */}
-                <LinearGradient
-                  colors={[colors.primary, colors.secondary]}
-                  style={styles.clientAvatar}
+        <View style={styles.gridContainer}>
+          {filteredClients.length > 0 ? (
+            filteredClients.map((client, index) => {
+              const renderRightActions = () => (
+                <TouchableOpacity 
+                  style={styles.swipeAction} 
+                  onPress={() => handleCall(client.phone)}
                 >
-                  <Text style={styles.clientAvatarText}>
-                    {client.name.charAt(0).toUpperCase()}
-                  </Text>
-                </LinearGradient>
+                  <Ionicons name="call" size={24} color={colors.primary} />
+                </TouchableOpacity>
+              );
 
-                {/* Info */}
-                <View style={styles.clientInfo}>
-                  <View style={styles.clientNameRow}>
-                    <Text style={styles.clientName} numberOfLines={1}>
-                      {client.name}
-                    </Text>
-                    {/* Payment Status Badge */}
-                    {client.has_paid ? (
-                      <View style={styles.paidBadge}>
-                        <Ionicons name="checkmark-circle" size={16} color={colors.success} />
+              return (
+                <Animated.View 
+                  key={client.id} 
+                  entering={FadeInUp.delay(index * 30).springify()}
+                  style={styles.gridItem}
+                >
+                  <Swipeable renderRightActions={renderRightActions}>
+                    <TouchableOpacity
+                      style={[
+                        styles.clientCardGrid,
+                        { borderColor: colors.surfaceGlassBorder }
+                      ]}
+                      onPress={() => navigation.navigate('ClientDetail', { clientId: client.id })}
+                      onLongPress={() => handleTogglePaymentStatus(client)}
+                      activeOpacity={0.8}
+                    >
+                      {/* Status Indicator */}
+                      <View style={[
+                        styles.statusDotGrid,
+                        { backgroundColor: client.active ? colors.success : colors.textTertiary }
+                      ]} />
+
+                      {/* Avatar */}
+                      <LinearGradient
+                        colors={[colors.primary, colors.secondary]}
+                        style={styles.clientAvatarGrid}
+                      >
+                        <Text style={styles.clientAvatarTextGrid}>
+                          {client.name.charAt(0).toUpperCase()}
+                        </Text>
+                      </LinearGradient>
+
+                      {/* Info */}
+                      <Text style={styles.clientNameGrid} numberOfLines={1}>
+                        {client.name}
+                      </Text>
+                      
+                      <View style={styles.badgeRowGrid}>
+                        {client.has_paid ? (
+                          <View style={[styles.paidBadgeGrid, { backgroundColor: colors.success + '20' }]}>
+                            <Ionicons name="checkmark" size={12} color={colors.success} />
+                            <Text style={[styles.badgeTextGrid, { color: colors.success }]}>OPŁACONE</Text>
+                          </View>
+                        ) : (
+                          <View style={[styles.unpaidBadgeGrid, { backgroundColor: colors.destructive + '20' }]}>
+                            <Ionicons name="alert" size={12} color={colors.destructive} />
+                            <Text style={[styles.badgeTextGrid, { color: colors.destructive }]}>BRAK</Text>
+                          </View>
+                        )}
                       </View>
-                    ) : (
-                      <View style={styles.unpaidBadge}>
-                        <Ionicons name="alert-circle" size={16} color={colors.error} />
-                      </View>
-                    )}
-                  </View>
-                  <Text style={styles.clientPhone} numberOfLines={1}>
-                    {client.phone || 'No phone number'}
-                  </Text>
-                  {client.active && (
-                    <View style={styles.statusBadge}>
-                      <View style={styles.statusDot} />
-                      <Text style={styles.statusText}>Active</Text>
-                    </View>
-                  )}
-                </View>
-
-                {/* Call Button */}
-                {client.phone && (
-                  <TouchableOpacity
-                    style={styles.callButton}
-                    onPress={(e) => {
-                      e.stopPropagation();
-                      handleCall(client.phone);
-                    }}
-                  >
-                    <Ionicons name="call" size={20} color={colors.primary} />
-                  </TouchableOpacity>
-                )}
-
-                {/* Chevron */}
-                <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
-              </TouchableOpacity>
+                    </TouchableOpacity>
+                  </Swipeable>
+                </Animated.View>
+              );
+            })
+          ) : (
+            <Animated.View entering={FadeInUp.delay(100)} style={styles.emptyState}>
+              <Ionicons name="people-outline" size={64} color={colors.textSecondary} />
+              <Text style={styles.emptyStateText}>
+                {searchQuery || selectedCategory ? t('clients.noClientsFound') : t('clients.noClientsYet')}
+              </Text>
+              {!searchQuery && !selectedCategory && (
+                <TouchableOpacity
+                  style={styles.emptyStateButton}
+                  onPress={() => navigation.navigate('AddClient')}
+                >
+                  <Ionicons name="add" size={16} color={colors.background} />
+                  <Text style={styles.emptyStateButtonText}>{t('clients.addFirstClient')}</Text>
+                </TouchableOpacity>
+              )}
             </Animated.View>
-          ))
-        ) : (
-          <Animated.View entering={FadeInUp.delay(100)} style={styles.emptyState}>
-            <Ionicons name="people-outline" size={64} color={colors.textSecondary} />
-            <Text style={styles.emptyStateText}>
-              {searchQuery || selectedCategory ? 'No clients found' : 'No clients yet'}
-            </Text>
-            {!searchQuery && !selectedCategory && (
-              <TouchableOpacity
-                style={styles.emptyStateButton}
-                onPress={() => navigation.navigate('AddClient')}
-              >
-                <Ionicons name="add" size={16} color={colors.background} />
-                <Text style={styles.emptyStateButtonText}>Add Your First Client</Text>
-              </TouchableOpacity>
-            )}
-          </Animated.View>
-        )}
+          )}
+        </View>
       </ScrollView>
 
       {/* MODALS */}
@@ -635,11 +682,19 @@ export default function ClientsScreen({ navigation }: any) {
           </View>
         </View>
       </Modal>
+
+      <CustomAlert
+        visible={alertConfig.visible}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        buttons={alertConfig.buttons}
+        onClose={hideAlert}
+      />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (colors: any) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -648,9 +703,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 56,
-    paddingBottom: 16,
+    paddingHorizontal: 20,
+    paddingTop: 60,
+    paddingBottom: 20,
   },
   title: {
     fontFamily: 'Poppins-Bold',
@@ -687,51 +742,166 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   categoriesScroll: {
-    maxHeight: 140,
+    maxHeight: 60,
     marginBottom: 8,
   },
   categoriesContent: {
     paddingHorizontal: 16,
-    gap: 12,
+    gap: 10,
+    alignItems: 'flex-start',
   },
   categoryTile: {
-    width: 120,
-    padding: 12,
+    width: 90,
+    height: 90,
+    padding: 10,
     backgroundColor: colors.card,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: 'transparent',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
   },
   categoryTileSelected: {
-    backgroundColor: '#F0F8FF',
+    backgroundColor: colors.primary + '15',
+    borderColor: colors.primary,
+    borderWidth: 1.5,
+    shadowColor: colors.primary,
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
+  categoryChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: colors.card,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 8,
+  },
+  categoryChipSelected: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  categoryChipText: {
+    fontFamily: 'Poppins-Medium',
+    fontSize: 13,
+    color: colors.textSecondary,
+  },
+  categoryChipTextSelected: {
+    color: colors.background,
+    fontFamily: 'Poppins-SemiBold',
+  },
+  categoryChipBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    backgroundColor: colors.border,
+    minWidth: 24,
+    alignItems: 'center',
+  },
+  categoryChipBadgeSelected: {
+    backgroundColor: 'rgba(255,255,255,0.25)',
+  },
+  categoryChipBadgeText: {
+    fontFamily: 'Poppins-SemiBold',
+    fontSize: 11,
+    color: colors.textSecondary,
+  },
+  categoryChipBadgeTextSelected: {
+    color: colors.background,
+  },
+  addCategoryChip: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderStyle: 'dashed',
+    backgroundColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  categoryIconContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: colors.primary + '15',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   categoryName: {
-    fontFamily: 'Poppins-SemiBold',
-    fontSize: 13,
-    color: colors.textPrimary,
+    fontFamily: 'Poppins-Medium',
+    fontSize: 11,
+    color: colors.textSecondary,
     textAlign: 'center',
-    marginBottom: 2,
+    lineHeight: 14,
+  },
+  categoryNameSelected: {
+    color: colors.textPrimary,
+    fontFamily: 'Poppins-SemiBold',
+  },
+  categoryCountBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    backgroundColor: colors.border,
+  },
+  categoryCountBadgeSelected: {
+    backgroundColor: colors.primary,
+  },
+  categoryCountText: {
+    fontFamily: 'Poppins-SemiBold',
+    fontSize: 10,
+    color: colors.textSecondary,
+  },
+  categoryCountTextSelected: {
+    color: colors.background,
   },
   categoryLocation: {
     fontFamily: 'Poppins-Regular',
-    fontSize: 10,
+    fontSize: 9,
     color: colors.textSecondary,
     textAlign: 'center',
-    marginBottom: 4,
   },
   categoryCount: {
     fontFamily: 'Poppins-Medium',
-    fontSize: 12,
+    fontSize: 11,
     color: colors.primary,
   },
   categoryOptionsButton: {
     position: 'absolute',
-    top: 4,
-    right: 4,
-    padding: 4,
+    top: 6,
+    right: 6,
+    padding: 2,
   },
-  // Style dla podkategorii
+  addCategoryTile: {
+    borderStyle: 'dashed',
+    borderColor: colors.primary + '60',
+    backgroundColor: 'transparent',
+    justifyContent: 'center',
+  },
+  addCategoryIconCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.primary + '15',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addCategoryText: {
+    fontFamily: 'Poppins-Medium',
+    fontSize: 11,
+    color: colors.primary,
+    marginTop: 4,
+  },
+  addCategoryIcon: {
+    marginBottom: 4,
+  },
   subcategoryTile: {
     width: 100,
     padding: 10,
@@ -763,21 +933,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.card,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    borderRadius: 15,
+    paddingHorizontal: 16,
+    height: 50,
     marginHorizontal: 16,
     marginBottom: 16,
     borderWidth: 1,
     borderColor: colors.border,
   },
   searchIcon: {
-    marginRight: 8,
+    marginRight: 10,
   },
   searchInput: {
     flex: 1,
     fontFamily: 'Poppins-Regular',
-    fontSize: 14,
+    fontSize: 15,
     color: colors.textPrimary,
   },
   clientsList: {
@@ -837,7 +1007,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: `${colors.error}20`,
+    backgroundColor: `${colors.destructive}20`,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -990,6 +1160,89 @@ const styles = StyleSheet.create({
   },
   subcategoryCardOptions: {
     padding: 8,
+    marginLeft: 8,
+  },
+  // Grid Styles
+  clientsGridContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 100,
+  },
+  gridContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 16,
+  },
+  gridItem: {
+    width: COLUMN_WIDTH,
+  },
+  clientCardGrid: {
+    width: '100%',
+    backgroundColor: colors.card,
+    borderRadius: 20,
+    padding: 16,
+    alignItems: 'center',
+    borderWidth: 1,
+  },
+  statusDotGrid: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    zIndex: 1,
+  },
+  clientAvatarGrid: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  clientAvatarTextGrid: {
+    fontFamily: 'Poppins-Bold',
+    fontSize: 24,
+    color: '#000000',
+  },
+  clientNameGrid: {
+    fontFamily: 'Poppins-SemiBold',
+    fontSize: 15,
+    color: colors.textPrimary,
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  badgeRowGrid: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  paidBadgeGrid: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    gap: 4,
+  },
+  unpaidBadgeGrid: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    gap: 4,
+  },
+  badgeTextGrid: {
+    fontFamily: 'Poppins-Bold',
+    fontSize: 9,
+  },
+  swipeAction: {
+    backgroundColor: colors.card,
+    width: 60,
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 20,
     marginLeft: 8,
   },
 });

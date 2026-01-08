@@ -3,31 +3,35 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    Alert,
+    Modal,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from 'react-native';
 import Animated, { FadeInLeft, FadeInUp } from 'react-native-reanimated';
 import { Card, CardContent } from '../../components/ui/Card';
+import LanguagePickerModal from '../../components/ui/LanguagePickerModal';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { CoachProfile, profileService, ProfileStats, SubscriptionStatus } from '../../services/profileService';
+import { useSubscription } from '../../hooks/useSubscription';
+import { CoachProfile, profileService, ProfileStats } from '../../services/profileService';
 import { colors as defaultColors } from '../../theme/colors';
 
 export default function ProfileScreen({ navigation }: any) {
   const { user, signOut } = useAuth();
-  const { t } = useLanguage();
+  const { t, language, setLanguage } = useLanguage();
   const colors = defaultColors; // Always use dark theme
   const [profile, setProfile] = useState<CoachProfile | null>(null);
   const [stats, setStats] = useState<ProfileStats | null>(null);
-  const [subscription, setSubscription] = useState<SubscriptionStatus | null>(null);
+  // Use the comprehensive subscription hook
+  const subscription = useSubscription();
   const [loading, setLoading] = useState(true);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+  const [showLanguageModal, setShowLanguageModal] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -40,15 +44,14 @@ export default function ProfileScreen({ navigation }: any) {
 
     setLoading(true);
     try {
-      const [profileData, statsData, subscriptionData] = await Promise.all([
+      const [profileData, statsData] = await Promise.all([
         profileService.getCoachProfile(user.id),
         profileService.getProfileStats(user.id),
-        profileService.getSubscriptionStatus(user.id),
       ]);
 
       setProfile(profileData);
       setStats(statsData);
-      setSubscription(subscriptionData);
+      // Subscription handled by hook
     } catch (error) {
       console.error('Error fetching profile:', error);
     } finally {
@@ -82,6 +85,18 @@ export default function ProfileScreen({ navigation }: any) {
   }
 
   const menuItems = [
+    {
+      icon: 'globe',
+      title: 'Language', // You might want to translate this key if available, or just hardcode 'Language'
+      label: 'Language', 
+      description: language === 'en' ? 'English' : 
+                   language === 'pl' ? 'Polski' : 
+                   language === 'de' ? 'Deutsch' : 
+                   language === 'es' ? 'Español' : 
+                   language === 'fr' ? 'Français' : 
+                   language === 'it' ? 'Italiano' : language.toUpperCase(),
+      onPress: () => setShowLanguageModal(true),
+    },
     {
       icon: 'shield',
       title: t('profile.privacySecurity'),
@@ -170,6 +185,44 @@ export default function ProfileScreen({ navigation }: any) {
           </TouchableOpacity>
         </View>
       </View>
+
+      {/* Subscription Days Left Indicator */}
+      <Animated.View entering={FadeInUp.delay(50)}>
+        <Card style={[styles.subscriptionStatusCard, { 
+          borderColor: subscription.daysLeft <= 0 ? colors.destructive : (subscription.daysLeft <= 3 ? colors.warning : colors.success),
+          backgroundColor: subscription.daysLeft <= 0 ? `${colors.destructive}10` : (subscription.daysLeft <= 3 ? `${colors.warning}10` : `${colors.success}10`)
+        }]}>
+          <CardContent style={styles.subscriptionStatusContent}>
+            <Ionicons 
+              name={subscription.daysLeft <= 0 ? "close-circle" : (subscription.daysLeft <= 3 ? "alert-circle" : "checkmark-circle")} 
+              size={24} 
+              color={subscription.daysLeft <= 0 ? colors.destructive : (subscription.daysLeft <= 3 ? colors.warning : colors.success)} 
+            />
+            <View style={styles.subscriptionStatusTextContainer}>
+              <Text style={styles.subscriptionStatusTitle}>
+                {subscription.daysLeft <= 0 
+                  ? t('subscription.expired')
+                  : (subscription.status === 'trial' ? t('subscription.trialActive') : t('subscription.subscriptionActive'))
+                }
+              </Text>
+              <Text style={styles.subscriptionStatusDays}>
+                {subscription.daysLeft <= 0 
+                  ? t('subscription.expiredMessage')
+                  : t('subscription.daysRemaining').replace('{0}', Math.max(0, subscription.daysLeft).toString())
+                }
+              </Text>
+            </View>
+            {subscription.daysLeft <= 7 && (
+               <TouchableOpacity
+                  style={styles.renewButton}
+                  onPress={() => navigation.navigate('Subscription')}
+               >
+                 <Text style={styles.renewButtonText}>{t('subscription.renew')}</Text>
+               </TouchableOpacity>
+            )}
+          </CardContent>
+        </Card>
+      </Animated.View>
 
       {/* Profile Card */}
       <Animated.View entering={FadeInUp.delay(100)}>
@@ -378,6 +431,13 @@ export default function ProfileScreen({ navigation }: any) {
         </Animated.View>
       </View>
     </Modal>
+
+    <LanguagePickerModal
+      visible={showLanguageModal}
+      onClose={() => setShowLanguageModal(false)}
+      onSelect={setLanguage}
+      currentLanguage={language}
+    />
     </>
   );
 }
@@ -748,6 +808,40 @@ const styles = StyleSheet.create({
   },
   modalButtonText: {
     fontSize: 16,
+    fontFamily: 'Poppins-SemiBold',
+    color: defaultColors.background,
+  },
+  subscriptionStatusCard: {
+    marginHorizontal: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+  },
+  subscriptionStatusContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    gap: 12,
+  },
+  subscriptionStatusTextContainer: {
+    flex: 1,
+  },
+  subscriptionStatusTitle: {
+    fontSize: 14,
+    fontFamily: 'Poppins-SemiBold',
+    color: defaultColors.textPrimary,
+  },
+  subscriptionStatusDays: {
+    fontSize: 12,
+    color: defaultColors.textSecondary,
+  },
+  renewButton: {
+    backgroundColor: defaultColors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  renewButtonText: {
+    fontSize: 12,
     fontFamily: 'Poppins-SemiBold',
     color: defaultColors.background,
   },

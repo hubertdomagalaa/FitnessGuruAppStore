@@ -5,14 +5,18 @@ export const darkColors = {
   card: '#1A1A1A',
   muted: '#2A2A2A',
   border: 'rgba(255, 255, 255, 0.1)',
+  surfaceGlass: 'rgba(255, 255, 255, 0.05)',
+  surfaceGlassBorder: 'rgba(255, 255, 255, 0.1)',
   
   // Text
   textPrimary: '#FFFFFF',
   textSecondary: '#A0A0A0',
   textTertiary: '#606060',
+  textMuted: '#9CA3AF',
   
   // Brand
-  primary: '#00FF88',
+  primary: '#00F0FF', // Cyan Neon
+  primaryGlow: 'rgba(0, 240, 255, 0.5)',
   secondary: '#0EA5E9',
   
   // Status
@@ -28,14 +32,18 @@ export const lightColors = {
   card: '#F8F9FA',
   muted: '#E9ECEF',
   border: 'rgba(0, 0, 0, 0.1)',
+  surfaceGlass: 'rgba(255, 255, 255, 0.8)',
+  surfaceGlassBorder: 'rgba(0, 0, 0, 0.05)',
   
   // Text
   textPrimary: '#1A1A1A',
   textSecondary: '#6C757D',
   textTertiary: '#ADB5BD',
+  textMuted: '#9CA3AF',
   
   // Brand
   primary: '#00C770', // Slightly darker green for light mode
+  primaryGlow: 'rgba(0, 199, 112, 0.3)',
   secondary: '#0EA5E9',
   
   // Status

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { darkColors, lightColors } from '../theme/colors';
 
 type Theme = 'light' | 'dark';
 
@@ -7,6 +8,7 @@ interface ThemeContextType {
   theme: Theme;
   toggleTheme: () => void;
   isDark: boolean;
+  colors: typeof darkColors;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
@@ -46,12 +48,15 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     saveTheme(newTheme);
   };
 
+  const colors = theme === 'dark' ? darkColors : lightColors;
+
   return (
     <ThemeContext.Provider
       value={{
         theme,
         toggleTheme,
         isDark: theme === 'dark',
+        colors,
       }}
     >
       {children}

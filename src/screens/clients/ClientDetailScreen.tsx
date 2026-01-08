@@ -3,59 +3,78 @@ import { useFocusEffect } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
 import React, { useCallback, useState } from 'react';
 import {
-  Alert,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+    Image,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View
 } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
+import CustomAlert, { AlertButton } from '../../components/ui/CustomAlert';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
+import { ClientPhoto, photoUploadService } from '../../services/photoUploadService';
 import { colors } from '../../theme/colors';
 
 interface Client {
   id: string;
   name: string;
   phone?: string;
-  balance_owed: number;
   notes?: string;
+  photos?: ClientPhoto[];
 }
 
-interface PaymentRecord {
-  id: string;
-  amount: number;
-  status: 'paid' | 'waiting';
-  payment_date: string;
-  notes?: string;
-}
+
 
 export default function ClientDetailScreen({ navigation, route }: any) {
   const { user } = useAuth();
   const { clientId } = route.params;
 
   const [client, setClient] = useState<Client | null>(null);
-  const [payments, setPayments] = useState<PaymentRecord[]>([]);
-  const [totalPaid, setTotalPaid] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  // Payment modal
-  const [showModal, setShowModal] = useState(false);
-  const [amount, setAmount] = useState('');
-  const [title, setTitle] = useState('');
-  const [status, setStatus] = useState<'paid' | 'waiting'>('paid');
-  const [saving, setSaving] = useState(false);
+  // Photos and notes
+  const [photos, setPhotos] = useState<ClientPhoto[]>([]);
+  const [notes, setNotes] = useState('');
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [savingNotes, setSavingNotes] = useState(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      fetchData();
-    }, [clientId])
-  );
+  // Custom Alert state
+  const [alertConfig, setAlertConfig] = useState<{
+    visible: boolean;
+    title: string;
+    message: string;
+    buttons?: AlertButton[];
+  }>({
+    visible: false,
+    title: '',
+    message: '',
+  });
 
-  const fetchData = async () => {
+  const hideAlert = useCallback(() => {
+    setAlertConfig(prev => ({ ...prev, visible: false }));
+  }, []);
+
+  const showAlert = useCallback((title: string, message: string, buttons?: AlertButton[]) => {
+    const processedButtons = buttons?.map(btn => ({
+      ...btn,
+      onPress: () => {
+        if (btn.onPress) btn.onPress();
+        hideAlert();
+      }
+    })) || [{ text: 'OK', style: 'default', onPress: () => hideAlert() }];
+
+    setAlertConfig({
+      visible: true,
+      title,
+      message,
+      buttons: processedButtons,
+    });
+  }, [hideAlert]);
+
+  const fetchData = useCallback(async () => {
     if (!user) return;
 
     setLoading(true);
@@ -69,94 +88,49 @@ export default function ClientDetailScreen({ navigation, route }: any) {
 
       if (clientError) throw clientError;
       setClient(clientData);
-
-      // Fetch payments
-      const { data: paymentsData, error: paymentsError } = await supabase
-        .from('payments')
-        .select('*')
-        .eq('client_id', clientId)
-        .order('payment_date', { ascending: false });
-
-      if (paymentsError) throw paymentsError;
-
-      const formattedPayments: PaymentRecord[] = paymentsData.map((p: any) => ({
-        id: p.id,
-        amount: p.amount,
-        status: p.payment_type === 'paid' ? 'paid' : 'waiting',
-        payment_date: p.payment_date,
-        notes: p.notes,
-      }));
-
-      setPayments(formattedPayments);
-
-      // Calculate total paid
-      const paid = formattedPayments
-        .filter((p) => p.status === 'paid')
-        .reduce((sum, p) => sum + p.amount, 0);
-      setTotalPaid(paid);
+      setPhotos((clientData.photos as ClientPhoto[]) || []);
+      setNotes(clientData.notes || '');
     } catch (error: any) {
-      Alert.alert('Error', error.message);
+      showAlert('Error', error.message);
     } finally {
       setLoading(false);
     }
-  };
+  }, [user, clientId, showAlert]);
 
-  const handleAddPayment = async () => {
-    const amountValue = parseFloat(amount);
-    if (isNaN(amountValue) || amountValue === 0) {
-      Alert.alert('Error', 'Please enter a valid amount');
-      return;
-    }
+  useFocusEffect(
+    useCallback(() => {
+      fetchData();
+    }, [fetchData])
+  );
 
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setSaving(true);
+  const handleAddPhoto = async () =>{
+    if (!user || !client) return;
 
     try {
-      // Save payment
-      const { error: paymentError } = await supabase.from('payments').insert({
-        coach_id: user?.id,
-        client_id: clientId,
-        amount: Math.abs(amountValue),
-        payment_type: status,
-        payment_method: 'cash',
-        payment_date: new Date().toISOString().split('T')[0],
-        notes: title.trim() || null,
-      });
+      setUploadingPhoto(true);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
-      if (paymentError) throw paymentError;
-
-      // Update balance
-      let newBalance = client?.balance_owed || 0;
-      if (status === 'paid') {
-        newBalance -= Math.abs(amountValue); // Payment reduces balance
-      } else {
-        newBalance += Math.abs(amountValue); // Waiting payment increases balance
+      const newPhoto = await photoUploadService.pickAndUploadPhoto(user.id, clientId);
+      
+      if (newPhoto) {
+        setPhotos(prev => [...prev, newPhoto]);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
-
-      const { error: updateError } = await supabase
-        .from('clients')
-        .update({ balance_owed: newBalance })
-        .eq('id', clientId);
-
-      if (updateError) throw updateError;
-
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setShowModal(false);
-      setAmount('');
-      setTitle('');
-      fetchData();
     } catch (error: any) {
+      console.error('Error adding photo:', error);
+      showAlert('Error', 'Failed to upload photo');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Error', error.message);
     } finally {
-      setSaving(false);
+      setUploadingPhoto(false);
     }
   };
 
-  const handleDeletePayment = async (paymentId: string, amount: number, status: 'paid' | 'waiting') => {
-    Alert.alert(
-      'Delete Payment',
-      'Are you sure you want to delete this payment record?',
+  const handleDeletePhoto = async (photoId: string) => {
+    if (!user) return;
+
+    showAlert(
+      'Delete Photo',
+      'Are you sure you want to delete this photo?',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -164,40 +138,46 @@ export default function ClientDetailScreen({ navigation, route }: any) {
           style: 'destructive',
           onPress: async () => {
             try {
-              // Delete payment
-              const { error: deleteError } = await supabase
-                .from('payments')
-                .delete()
-                .eq('id', paymentId);
-
-              if (deleteError) throw deleteError;
-
-              // Update balance (reverse the original operation)
-              let newBalance = client?.balance_owed || 0;
-              if (status === 'paid') {
-                newBalance += amount; // Add back what was paid
-              } else {
-                newBalance -= amount; // Remove what was owed
+              const success = await photoUploadService.removePhotoFromClient(clientId, photoId);
+              
+              if (success) {
+                setPhotos(prev => prev.filter(p => p.id !== photoId));
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               }
-
-              const { error: updateError } = await supabase
-                .from('clients')
-                .update({ balance_owed: newBalance })
-                .eq('id', clientId);
-
-              if (updateError) throw updateError;
-
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              fetchData();
             } catch (error: any) {
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-              Alert.alert('Error', error.message);
+              console.error('Error deleting photo:', error);
+              showAlert('Error', 'Failed to delete photo');
             }
           },
         },
       ]
     );
   };
+
+  const handleNotesChange = async (text: string) => {
+    setNotes(text);
+    
+    // Debounce auto-save
+    if (savingNotes) return;
+    
+    setTimeout(async () => {
+      try {
+        setSavingNotes(true);
+        
+        const { error } = await supabase
+          .from('clients')
+          .update({ notes: text })
+          .eq('id', clientId);
+
+        if (error) throw error;
+      } catch (error: any) {
+        console.error('Error saving notes:', error);
+      } finally {
+        setSavingNotes(false);
+      }
+    }, 1000);
+  };
+
 
   if (loading || !client) {
     return (
@@ -224,173 +204,91 @@ export default function ClientDetailScreen({ navigation, route }: any) {
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Stats Cards */}
-        <View style={styles.statsContainer}>
-          <Animated.View entering={FadeInDown.delay(0)} style={styles.statCard}>
-            <Text style={styles.statLabel}>Total Paid</Text>
-            <Text style={styles.statValue}>{totalPaid} zł</Text>
-            <Ionicons name="checkmark-circle" size={24} color={colors.primary} />
-          </Animated.View>
-
-          <Animated.View entering={FadeInDown.delay(100)} style={styles.statCard}>
-            <Text style={styles.statLabel}>Balance Owed</Text>
-            <Text style={[styles.statValue, { color: client.balance_owed > 0 ? colors.warning : colors.primary }]}>
-              {client.balance_owed} zł
-            </Text>
-            <Ionicons
-              name={client.balance_owed > 0 ? 'time' : 'checkmark-circle'}
-              size={24}
-              color={client.balance_owed > 0 ? colors.warning : colors.primary}
-            />
-          </Animated.View>
-        </View>
-
-        {/* Client Notes Section */}
-        {client.notes && (
-          <Animated.View entering={FadeInDown.delay(150)} style={styles.notesSection}>
+        {/* Contact Info */}
+        {client.phone && (
+          <Animated.View entering={FadeInDown.delay(0)} style={styles.notesSection}>
             <View style={styles.notesSectionHeader}>
-              <Ionicons name="document-text" size={20} color={colors.primary} />
-              <Text style={styles.notesSectionTitle}>Trainer Notes</Text>
+              <Ionicons name="call" size={20} color={colors.primary} />
+              <Text style={styles.notesSectionTitle}>Telefon</Text>
             </View>
-            <Text style={styles.notesText}>{client.notes}</Text>
+            <TouchableOpacity onPress={() => {/* Maybe adding call intent later */}}>
+              <Text style={styles.notesText}>{client.phone}</Text>
+            </TouchableOpacity>
           </Animated.View>
         )}
 
-        {/* Add Payment Button */}
-        <TouchableOpacity style={styles.addButton} onPress={() => setShowModal(true)}>
-          <Ionicons name="add-circle" size={24} color={colors.background} />
-          <Text style={styles.addButtonText}>Add Payment</Text>
-        </TouchableOpacity>
-
-        {/* Payment History */}
-        <View style={styles.historySection}>
-          <Text style={styles.historyTitle}>Payment History</Text>
-          {payments.length > 0 ? (
-            payments.map((payment, index) => (
-              <Animated.View
-                key={payment.id}
-                entering={FadeInDown.delay(index * 50)}
-                style={styles.historyItem}
-              >
-                <View style={styles.historyLeft}>
-                  <Ionicons
-                    name={payment.status === 'paid' ? 'checkmark-circle' : 'time'}
-                    size={20}
-                    color={payment.status === 'paid' ? colors.primary : colors.warning}
-                  />
-                  <View style={styles.historyTextContainer}>
-                    <Text style={styles.historyText}>
-                      {payment.status === 'paid' ? `${payment.amount} zł paid` : `Waiting for ${payment.amount} zł`}
-                    </Text>
-                    {payment.notes && (
-                      <Text style={styles.historyNotes}>{payment.notes}</Text>
-                    )}
-                  </View>
-                </View>
-                <View style={styles.historyRight}>
-                  <Text style={styles.historyDate}>
-                    {new Date(payment.payment_date).toLocaleDateString()}
-                  </Text>
-                  <TouchableOpacity
-                    onPress={() => handleDeletePayment(payment.id, payment.amount, payment.status)}
-                    style={styles.deleteButton}
-                  >
-                    <Ionicons name="trash-outline" size={16} color={colors.destructive} />
-                  </TouchableOpacity>
-                </View>
-              </Animated.View>
-            ))
-          ) : (
-            <Text style={styles.emptyText}>No payment history</Text>
-          )}
-        </View>
-      </ScrollView>
-
-      {/* Payment Modal */}
-      <Modal visible={showModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Add Payment</Text>
-              <TouchableOpacity onPress={() => setShowModal(false)}>
-                <Ionicons name="close" size={24} color={colors.textPrimary} />
-              </TouchableOpacity>
+        {/* Progress Notes & Photos */}
+        <Animated.View entering={FadeInDown.delay(100)} style={styles.progressSection}>
+          <View style={styles.progressHeader}>
+            <View style={styles.progressHeaderLeft}>
+              <Ionicons name="create" size={20} color={colors.primary} />
+              <Text style={styles.progressTitle}>Progress Notes</Text>
             </View>
-
-            {/* Title Input */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Title (optional)</Text>
-              <TextInput
-                style={styles.input}
-                value={title}
-                onChangeText={setTitle}
-                placeholder="Monthly membership, Personal training..."
-                placeholderTextColor={colors.textSecondary}
-              />
-            </View>
-
-            {/* Amount Input */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Amount (zł)</Text>
-              <TextInput
-                style={styles.input}
-                value={amount}
-                onChangeText={setAmount}
-                placeholder="150"
-                placeholderTextColor={colors.textSecondary}
-                keyboardType="numeric"
-              />
-            </View>
-
-            {/* Status Selector */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Status</Text>
-              <View style={styles.statusButtons}>
-                <TouchableOpacity
-                  style={[styles.statusButton, status === 'paid' && styles.statusButtonActive]}
-                  onPress={() => setStatus('paid')}
-                >
-                  <Ionicons
-                    name="checkmark-circle"
-                    size={20}
-                    color={status === 'paid' ? colors.background : colors.textSecondary}
-                  />
-                  <Text
-                    style={[styles.statusButtonText, status === 'paid' && styles.statusButtonTextActive]}
-                  >
-                    Paid
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[styles.statusButton, status === 'waiting' && styles.statusButtonActive]}
-                  onPress={() => setStatus('waiting')}
-                >
-                  <Ionicons
-                    name="time"
-                    size={20}
-                    color={status === 'waiting' ? colors.background : colors.textSecondary}
-                  />
-                  <Text
-                    style={[styles.statusButtonText, status === 'waiting' && styles.statusButtonTextActive]}
-                  >
-                    Waiting
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Save Button */}
-            <TouchableOpacity
-              style={[styles.saveButton, saving && styles.saveButtonDisabled]}
-              onPress={handleAddPayment}
-              disabled={saving}
+            <TouchableOpacity 
+              onPress={handleAddPhoto}
+              disabled={uploadingPhoto}
+              style={styles.addPhotoButton}
             >
-              <Text style={styles.saveButtonText}>{saving ? 'Saving...' : 'Save Payment'}</Text>
+              {uploadingPhoto ? (
+                <Text style={styles.addPhotoText}>...</Text>
+              ) : (
+                <>
+                  <Ionicons name="image" size={20} color={colors.primary} />
+                  <Text style={styles.addPhotoText}>Add Photo</Text>
+                </>
+              )}
             </TouchableOpacity>
           </View>
-        </View>
-      </Modal>
+
+          {/* Photos Grid */}
+          {photos.length > 0 && (
+            <View style={styles.photosGrid}>
+              {photos.map((photo) => (
+                <TouchableOpacity
+                  key={photo.id}
+                  style={styles.photoContainer}
+                  onLongPress={() => handleDeletePhoto(photo.id)}
+                >
+                  <Image source={{ uri: photo.url }} style={styles.photoThumbnail} />
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+
+          {/* Rich Text Editor for Notes */}
+          <View style={styles.notesInputContainer}>
+            <TextInput
+              multiline
+              value={notes}
+              onChangeText={handleNotesChange}
+              placeholder="Add notes, observations, measurements...
+  • Training progress
+  • Body measurements
+  • Diet notes
+  • Goals and achievements"
+              placeholderTextColor={colors.textSecondary}
+              style={styles.notesInput}
+              textAlignVertical="top"
+              selectionColor={colors.primary}
+            />
+            {savingNotes ? (
+              <View style={styles.savingBadge}>
+                <Text style={styles.savingText}>Saving...</Text>
+              </View>
+            ) : notes.length > 0 ? (
+              <Text style={styles.lastSavedText}>Last saved just now</Text>
+            ) : null}
+          </View>
+        </Animated.View>
+      </ScrollView>
+
+      <CustomAlert
+        visible={alertConfig.visible}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        buttons={alertConfig.buttons}
+        onClose={hideAlert}
+      />
     </View>
   );
 }
@@ -435,32 +333,7 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
   },
-  statsContainer: {
-    flexDirection: 'row',
-    padding: 16,
-    gap: 12,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: colors.card,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-  },
-  statLabel: {
-    fontFamily: 'Poppins-Regular',
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginBottom: 8,
-  },
-  statValue: {
-    fontFamily: 'Poppins-Bold',
-    fontSize: 24,
-    color: colors.primary,
-    marginBottom: 8,
-  },
+
   notesSection: {
     backgroundColor: colors.card,
     borderRadius: 16,
@@ -487,164 +360,101 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     lineHeight: 22,
   },
-  addButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primary,
-    marginHorizontal: 16,
-    padding: 16,
+
+  // Progress section styles
+  progressSection: {
+    backgroundColor: colors.card,
     borderRadius: 16,
-    marginBottom: 24,
-    gap: 8,
+    padding: 16,
+    marginHorizontal: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  addButtonText: {
-    fontFamily: 'Poppins-SemiBold',
-    fontSize: 16,
-    color: colors.background,
-  },
-  historySection: {
-    paddingHorizontal: 16,
-    paddingBottom: 100,
-  },
-  historyTitle: {
-    fontFamily: 'Poppins-SemiBold',
-    fontSize: 18,
-    color: colors.textPrimary,
+  progressHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 16,
   },
-  historyItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: colors.card,
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  historyLeft: {
+  progressHeaderLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    flex: 1,
-  },
-  historyTextContainer: {
-    flex: 1,
-  },
-  historyText: {
-    fontFamily: 'Poppins-Regular',
-    fontSize: 14,
-    color: colors.textPrimary,
-  },
-  historyNotes: {
-    fontFamily: 'Poppins-Regular',
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginTop: 4,
-  },
-  historyRight: {
-    alignItems: 'flex-end',
     gap: 8,
   },
-  historyDate: {
-    fontFamily: 'Poppins-Regular',
-    fontSize: 12,
-    color: colors.textSecondary,
-  },
-  deleteButton: {
-    padding: 4,
-  },
-  emptyText: {
-    fontFamily: 'Poppins-Regular',
-    fontSize: 14,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    paddingVertical: 32,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: colors.card,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 24,
-    paddingBottom: 40,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  modalTitle: {
+  progressTitle: {
     fontFamily: 'Poppins-SemiBold',
-    fontSize: 20,
-    color: colors.textPrimary,
-  },
-  inputGroup: {
-    marginBottom: 20,
-  },
-  inputLabel: {
-    fontFamily: 'Poppins-Medium',
-    fontSize: 14,
-    color: colors.textPrimary,
-    marginBottom: 8,
-  },
-  input: {
-    fontFamily: 'Poppins-Regular',
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    padding: 16,
     fontSize: 16,
     color: colors.textPrimary,
   },
-  statusButtons: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  statusButton: {
-    flex: 1,
+  addPhotoButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.background,
-    borderWidth: 2,
-    borderColor: colors.border,
-    borderRadius: 12,
-    padding: 16,
-    gap: 8,
+    gap: 6,
+    backgroundColor: `${colors.primary}20`,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
   },
-  statusButtonActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  statusButtonText: {
+  addPhotoText: {
     fontFamily: 'Poppins-Medium',
-    fontSize: 14,
-    color: colors.textSecondary,
+    fontSize: 13,
+    color: colors.primary,
   },
-  statusButtonTextActive: {
-    color: colors.background,
+  photosGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 16,
   },
-  saveButton: {
-    backgroundColor: colors.primary,
+  photoContainer: {
+    width: 100,
+    height: 100,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: colors.muted,
+  },
+  photoThumbnail: {
+    width: '100%',
+    height: '100%',
+  },
+  notesInputContainer: {
+    backgroundColor: colors.background,
     borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  notesInput: {
+    fontFamily: 'Poppins-Regular',
     padding: 18,
-    alignItems: 'center',
+    fontSize: 15,
+    color: colors.textPrimary,
+    minHeight: 250,
+    lineHeight: 24,
   },
-  saveButtonDisabled: {
+  savingBadge: {
+    position: 'absolute',
+    bottom: 12,
+    right: 12,
+    backgroundColor: 'rgba(0,0,0,0.05)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  savingText: {
+    fontFamily: 'Poppins-Medium',
+    fontSize: 11,
+    color: colors.textSecondary,
+  },
+  lastSavedText: {
+    fontFamily: 'Poppins-Regular',
+    fontSize: 11,
+    color: colors.textSecondary,
+    textAlign: 'right',
+    marginTop: -20, // Move into padding area if needed or keep below
+    marginRight: 12,
+    marginBottom: 8,
     opacity: 0.6,
-  },
-  saveButtonText: {
-    fontFamily: 'Poppins-SemiBold',
-    fontSize: 16,
-    color: colors.background,
   },
 });

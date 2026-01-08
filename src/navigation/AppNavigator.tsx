@@ -5,6 +5,7 @@ import { createStackNavigator } from '@react-navigation/stack';
 import React from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { useAuth } from '../contexts/AuthContext';
+import { useLanguage } from '../contexts/LanguageContext';
 import { colors } from '../theme/colors';
 
 // Auth Screens
@@ -26,6 +27,7 @@ import PaymentAlertsScreen from '../screens/payments/PaymentAlertsScreen';
 // NEW Screens
 import ProfileScreen from '../screens/profile/ProfileScreen';
 import SubscriptionScreen from '../screens/subscription/SubscriptionScreen';
+import TaskBoardScreen from '../screens/tasks/TaskBoardScreen';
 
 const Stack = createStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -61,6 +63,8 @@ function AuthStack() {
 }
 
 function MainTabs() {
+  const { t } = useLanguage();
+  
   return (
     <Tab.Navigator
       screenOptions={{
@@ -88,7 +92,7 @@ function MainTabs() {
         name="Calendar"
         component={CalendarScreen}
         options={{
-          title: 'Calendar',
+          tabBarLabel: t('tab.calendar'),
           headerShown: false,
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="calendar" size={size} color={color} />
@@ -99,7 +103,7 @@ function MainTabs() {
         name="Clients"
         component={ClientsScreen}
         options={{
-          title: 'Clients',
+          tabBarLabel: t('tab.clients'),
           headerShown: false,
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="people" size={size} color={color} />
@@ -110,7 +114,7 @@ function MainTabs() {
         name="Payments"
         component={PaymentAlertsScreen}
         options={{
-          title: 'Payments',
+          tabBarLabel: t('tab.payments'),
           headerShown: false,
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="card" size={size} color={color} />
@@ -118,10 +122,21 @@ function MainTabs() {
         }}
       />
       <Tab.Screen
+        name="Tasks"
+        component={TaskBoardScreen}
+        options={{
+          tabBarLabel: t('tab.tasks'),
+          headerShown: false,
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="checkbox-outline" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
         name="Profile"
         component={ProfileScreen}
         options={{
-          title: 'Profile',
+          tabBarLabel: t('tab.profile'),
           headerShown: false,
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person" size={size} color={color} />

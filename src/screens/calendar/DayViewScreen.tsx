@@ -4,21 +4,21 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Dimensions,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    Dimensions,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
-  FadeInDown,
-  FadeInUp,
-  runOnJS,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
+    FadeInDown,
+    FadeInUp,
+    runOnJS,
+    useAnimatedStyle,
+    useSharedValue,
+    withSpring,
 } from 'react-native-reanimated';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
@@ -231,6 +231,15 @@ export default function DayViewScreen({ route, navigation }: any) {
     return colorMap[type || 'general'] || colorMap.general;
   };
 
+  // Handle tapping on a time slot
+  const handleTimeSlotPress = (hour: number) => {
+    const timeString = `${hour.toString().padStart(2, '0')}:00`;
+    navigation.navigate('CreateSession', { 
+      selectedDate: currentDate,
+      initialTime: timeString 
+    });
+  };
+
   // Render time slots (hours)
   const renderTimeSlots = () => {
     const hours = Array.from({ length: 24 }, (_, i) => i);
@@ -240,14 +249,19 @@ export default function DayViewScreen({ route, navigation }: any) {
       const isCurrentHour = isToday() && hour === currentTime.getHours();
 
       return (
-        <View key={hour} style={styles.timeSlot}>
+        <TouchableOpacity 
+          key={hour} 
+          style={styles.timeSlot}
+          activeOpacity={0.7}
+          onPress={() => handleTimeSlotPress(hour)}
+        >
           <View style={styles.timeLabel}>
             <Text style={[styles.timeText, isCurrentHour && styles.currentTimeText]}>
               {timeString}
             </Text>
           </View>
           <View style={styles.timeLine} />
-        </View>
+        </TouchableOpacity>
       );
     });
   };
@@ -286,7 +300,7 @@ export default function DayViewScreen({ route, navigation }: any) {
         <Animated.View
           key={session.id}
           entering={FadeInUp.delay(index * 100).springify()}
-          style={[styles.sessionBlock, style]}
+          style={[styles.sessionBlock, style, { shadowColor: sessionColor }]}
         >
           <TouchableOpacity
             style={styles.sessionTouchable}
@@ -299,18 +313,36 @@ export default function DayViewScreen({ route, navigation }: any) {
               end={{ x: 1, y: 1 }}
               style={styles.sessionGradient}
             >
-              <Text style={styles.sessionTitle} numberOfLines={2}>
-                {session.title}
-              </Text>
-              <Text style={styles.sessionTime}>
-                {session.start_time.substring(0, 5)}
-                {session.end_time && ` - ${session.end_time.substring(0, 5)}`}
-              </Text>
+              <View style={[styles.leftAccent, { backgroundColor: 'rgba(255,255,255,0.5)' }]} />
+              <View style={styles.sessionContent}>
+                <Text style={styles.sessionTitle} numberOfLines={1}>
+                  {session.title}
+                </Text>
+                <Text style={styles.sessionTime}>
+                  {session.start_time.substring(0, 5)}
+                  {session.end_time && ` - ${session.end_time.substring(0, 5)}`}
+                </Text>
+              </View>
             </LinearGradient>
           </TouchableOpacity>
         </Animated.View>
       );
     });
+  };
+
+  const scrollToNow = () => {
+    if (scrollViewRef.current) {
+      const now = new Date();
+      const currentHour = now.getHours();
+      const scrollToPosition = Math.max(0, (currentHour - 1) * HOUR_HEIGHT);
+      scrollViewRef.current.scrollTo({ y: scrollToPosition, animated: true });
+      
+      // If not today, go to today
+      if (!isToday()) {
+        const today = new Date().toISOString().split('T')[0];
+        setCurrentDate(today);
+      }
+    }
   };
 
   return (
@@ -368,7 +400,7 @@ export default function DayViewScreen({ route, navigation }: any) {
         {/* Swipe hint */}
         <View style={styles.swipeHint}>
           <Ionicons name="chevron-back" size={16} color={colors.textSecondary} />
-          <Text style={styles.swipeHintText}>Swipe to navigate days</Text>
+          <Text style={styles.swipeHintText}>Swipe for days • Tap slot to add</Text>
           <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
         </View>
 
@@ -383,11 +415,12 @@ export default function DayViewScreen({ route, navigation }: any) {
               <View style={styles.dayView}>
                 {/* Time slots */}
                 <View style={styles.timeColumn}>
-                  {renderTimeSlots()}
+                  {/* Only for visual structure, actual clicks handled in main view if needed */}
                 </View>
 
                 {/* Sessions container */}
                 <View style={styles.sessionsContainer}>
+                  {renderTimeSlots()}
                   {renderSessions()}
                   {renderCurrentTimeIndicator()}
                 </View>
@@ -395,17 +428,23 @@ export default function DayViewScreen({ route, navigation }: any) {
 
               {/* Empty state */}
               {!loading && sessions.length === 0 && (
-                <Animated.View entering={FadeInUp.delay(200)} style={styles.emptyState}>
-                  <Ionicons name="calendar-outline" size={64} color={colors.textSecondary} />
-                  <Text style={styles.emptyTitle}>No Sessions</Text>
-                  <Text style={styles.emptySubtitle}>
-                    Tap the + button to create a session
-                  </Text>
-                </Animated.View>
+                <View style={styles.emptyStateContainer}>
+                  <Animated.View entering={FadeInUp.delay(200)} style={styles.emptyState}>
+                    <Ionicons name="calendar-outline" size={64} color={colors.textSecondary} />
+                    <Text style={styles.emptyTitle}>No Sessions</Text>
+                    <Text style={styles.emptySubtitle}>
+                      Tap any time slot to create a session
+                    </Text>
+                  </Animated.View>
+                </View>
               )}
+              
+              {/* Padding at bottom */}
+              <View style={{ height: 100 }} />
             </ScrollView>
           </Animated.View>
         </GestureDetector>
+
       </View>
     </GestureHandlerRootView>
   );
@@ -426,6 +465,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
+    zIndex: 10,
   },
   backButton: {
     padding: 8,
@@ -501,17 +541,20 @@ const styles = StyleSheet.create({
     minHeight: 24 * HOUR_HEIGHT,
   },
   timeColumn: {
-    width: TIME_COLUMN_WIDTH,
+    width: 0, // Hidden but keeps structure if needed
   },
   timeSlot: {
     height: HOUR_HEIGHT,
     flexDirection: 'row',
     alignItems: 'flex-start',
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border + '40', // More subtle
   },
   timeLabel: {
-    width: TIME_COLUMN_WIDTH - 8,
+    width: TIME_COLUMN_WIDTH,
     paddingRight: 8,
-    paddingTop: 4,
+    paddingTop: 8,
+    alignItems: 'flex-end',
   },
   timeText: {
     fontSize: 12,
@@ -525,7 +568,7 @@ const styles = StyleSheet.create({
   timeLine: {
     flex: 1,
     height: 1,
-    backgroundColor: colors.border,
+    backgroundColor: 'transparent', // Lines handled by borderBottom
     marginTop: 8,
   },
   sessionsContainer: {
@@ -534,78 +577,82 @@ const styles = StyleSheet.create({
   },
   sessionBlock: {
     position: 'absolute',
-    borderRadius: 12,
+    borderRadius: 8,
     overflow: 'hidden',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 3,
   },
   sessionTouchable: {
     flex: 1,
   },
   sessionGradient: {
     flex: 1,
-    padding: 12,
+    flexDirection: 'row',
+  },
+  leftAccent: {
+    width: 4,
+    height: '100%',
+  },
+  sessionContent: {
+    flex: 1,
+    padding: 8,
     justifyContent: 'center',
-    gap: 4,
   },
   sessionTitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: 'Poppins-SemiBold',
     color: '#FFFFFF',
+    marginBottom: 2,
   },
   sessionTime: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#FFFFFF',
     opacity: 0.9,
   },
-  sessionTypeBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    marginTop: 4,
-  },
-  sessionTypeText: {
-    fontSize: 10,
-    fontFamily: 'Poppins-SemiBold',
-    color: '#FFFFFF',
-  },
-  sessionNotes: {
-    fontSize: 11,
-    fontFamily: 'Poppins-Regular',
-    color: 'rgba(255, 255, 255, 0.8)',
-    marginTop: 6,
-    fontStyle: 'italic',
-  },
   currentTimeIndicator: {
     position: 'absolute',
-    left: 0,
+    left: TIME_COLUMN_WIDTH, // Start after time label
     right: 0,
     flexDirection: 'row',
     alignItems: 'center',
     zIndex: 100,
   },
   currentTimeDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
     backgroundColor: '#FF4444',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    marginLeft: -6,
+    marginLeft: -5, // Center on the line start
+    shadowColor: '#FF4444',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.5,
+    shadowRadius: 4,
+    elevation: 4,
   },
   currentTimeLine: {
     flex: 1,
     height: 2,
     backgroundColor: '#FF4444',
   },
+  emptyStateContainer: {
+    position: 'absolute',
+    top: 200,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    pointerEvents: 'none', // Let touches pass through to time slots
+  },
   emptyState: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 64,
-    paddingHorizontal: 32,
+    padding: 20,
+    backgroundColor: 'rgba(255,255,255,0.8)', // Slight bg to read text
+    borderRadius: 16,
   },
   emptyTitle: {
-    fontSize: 20,
+    fontSize: 18,
     fontFamily: 'Poppins-SemiBold',
     color: colors.textPrimary,
     marginTop: 16,
@@ -615,5 +662,21 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.textSecondary,
     textAlign: 'center',
+  },
+  fab: {
+    position: 'absolute',
+    bottom: 24,
+    right: 24,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 8,
   },
 });
