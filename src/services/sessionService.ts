@@ -23,8 +23,8 @@ export const sessionService = {
 
       if (error) throw error;
       return data || [];
-    } catch (error) {
-      console.error('Error fetching sessions:', error);
+    } catch (error: any) {
+      console.error('Error fetching sessions:', (error as any).message);
       return [];
     }
   },
@@ -46,8 +46,8 @@ export const sessionService = {
 
       if (error) throw error;
       return true;
-    } catch (error) {
-      console.error('Error creating session:', error);
+    } catch (error: any) {
+      console.error('Error creating session:', (error as any).message);
       return false;
     }
   },
@@ -74,7 +74,7 @@ export const sessionService = {
 
       if (error) throw error;
       return data;
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error fetching session with attendance:', error);
       return null;
     }

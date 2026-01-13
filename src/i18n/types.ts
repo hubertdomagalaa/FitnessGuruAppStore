@@ -44,10 +44,6 @@ export interface TranslationKeys {
   'profile.subtitle': string;
   'profile.sessions': string;
   'profile.clients': string;
-  'profile.subscription': string;
-  'profile.freePlan': string;
-  'profile.upgradeDesc': string;
-  'profile.upgradeToPro': string;
   'profile.privacySecurity': string;
   'profile.privacyDesc': string;
   'profile.logout': string;
@@ -73,45 +69,6 @@ export interface TranslationKeys {
   'privacy.gotIt': string;
 
 
-
-  // Subscription Screen
-  'subscription.title': string;
-  'subscription.subtitle': string;
-  'subscription.monthly': string;
-  'subscription.annual': string;
-  'subscription.month': string;
-  'subscription.year': string;
-  'subscription.flexible': string;
-  'subscription.bestValue': string;
-  'subscription.save78': string;
-  'subscription.subscribeMonthly': string;
-  'subscription.subscribeYearly': string;
-  'subscription.included': string;
-  'subscription.unlimitedClients': string;
-  'subscription.analytics': string;
-  'subscription.paymentTracking': string;
-  'subscription.customColors': string;
-  'subscription.prioritySupport': string;
-  'subscription.exportData': string;
-  'subscription.paymentMethods': string;
-  'subscription.card': string;
-  'subscription.footer': string;
-  'subscription.footerRevenueCat': string;
-  'subscription.restorePurchases': string;
-  'subscription.restored': string;
-  'subscription.restoredMessage': string;
-  'subscription.noPurchases': string;
-  'subscription.noPurchasesMessage': string;
-  'subscription.success': string;
-  'subscription.successMessage': string;
-  'subscription.error': string;
-  'subscription.errorMessage': string;
-  'subscription.expired': string;
-  'subscription.expiredMessage': string;
-  'subscription.trialActive': string;
-  'subscription.subscriptionActive': string;
-  'subscription.daysRemaining': string;
-  'subscription.renew': string;
 
   // Clients Screen
   'clients.title': string;
@@ -201,10 +158,4 @@ export interface TranslationKeys {
   'tab.tasks': string;
   'tab.profile': string;
 
-  // Trial Banner
-  'trial.endingSoon': string;
-  'trial.daysLeft': string;
-  'trial.tapToUpgrade': string;
-  'trial.expired': string;
-  'trial.subscribeNow': string;
 }

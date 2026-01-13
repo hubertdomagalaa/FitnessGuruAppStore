@@ -11,11 +11,9 @@ import React, { useEffect } from 'react';
 import 'react-native-gesture-handler';
 import { AuthProvider } from './src/contexts/AuthContext';
 import { LanguageProvider } from './src/contexts/LanguageContext';
-import { SubscriptionProvider } from './src/contexts/SubscriptionContext';
 import { ThemeProvider, useTheme } from './src/contexts/ThemeContext';
 import { testConnection } from './src/lib/supabase';
 import AppNavigator from './src/navigation/AppNavigator';
-import { revenueCatService } from './src/services/revenueCatService';
 
 // Keep splash screen visible while loading fonts
 SplashScreen.preventAutoHideAsync();
@@ -26,9 +24,6 @@ function AppContent() {
   useEffect(() => {
     // Test Supabase connection on app start
     testConnection();
-    
-    // Initialize RevenueCat SDK
-    revenueCatService.initialize();
   }, []);
 
   return (
@@ -61,9 +56,7 @@ export default function App() {
     <LanguageProvider>
       <ThemeProvider>
         <AuthProvider>
-          <SubscriptionProvider>
             <AppContent />
-          </SubscriptionProvider>
         </AuthProvider>
       </ThemeProvider>
     </LanguageProvider>

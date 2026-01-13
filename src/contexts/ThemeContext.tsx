@@ -29,16 +29,16 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (savedTheme === 'light' || savedTheme === 'dark') {
         setTheme(savedTheme);
       }
-    } catch (error) {
-      console.error('Error loading theme:', error);
+    } catch (error: any) {
+      console.error('Error loading theme:', (error as any).message);
     }
   };
 
   const saveTheme = async (newTheme: Theme) => {
     try {
       await AsyncStorage.setItem(THEME_STORAGE_KEY, newTheme);
-    } catch (error) {
-      console.error('Error saving theme:', error);
+    } catch (error: any) {
+      console.error('Error saving theme:', (error as any).message);
     }
   };
 

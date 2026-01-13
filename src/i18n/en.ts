@@ -44,10 +44,6 @@ export const en: TranslationKeys = {
   'profile.subtitle': 'Manage your account',
   'profile.sessions': 'Sessions',
   'profile.clients': 'Clients',
-  'profile.subscription': 'Subscription',
-  'profile.freePlan': 'Free Plan',
-  'profile.upgradeDesc': 'Upgrade to Professional for unlimited clients and advanced features!',
-  'profile.upgradeToPro': 'Upgrade to Pro',
   'profile.privacySecurity': 'Privacy & Security',
   'profile.privacyDesc': 'Your data protection & security info',
   'profile.logout': 'Log Out',
@@ -73,39 +69,6 @@ export const en: TranslationKeys = {
   'privacy.gotIt': 'Got it',
 
 
-
-  // Subscription Screen
-  'subscription.title': 'Upgrade to PRO',
-  'subscription.subtitle': 'Unlock unlimited features and grow your fitness business',
-  'subscription.monthly': 'Monthly',
-  'subscription.annual': 'Annual',
-  'subscription.month': 'month',
-  'subscription.year': 'year',
-  'subscription.flexible': 'Flexible',
-  'subscription.bestValue': 'BEST VALUE',
-  'subscription.save78': 'Save 78 zł (2 months free!)',
-  'subscription.subscribeMonthly': 'Subscribe Monthly',
-  'subscription.subscribeYearly': 'Subscribe Yearly',
-  'subscription.included': "What's Included",
-  'subscription.unlimitedClients': 'Unlimited clients',
-  'subscription.analytics': 'Advanced analytics & stats',
-  'subscription.paymentTracking': 'Payment tracking',
-  'subscription.customColors': 'Custom session colors',
-  'subscription.prioritySupport': 'Priority support',
-  'subscription.exportData': 'Export data',
-  'subscription.paymentMethods': 'Accepted Payment Methods',
-  'subscription.card': 'Card',
-  'subscription.footer': 'Secure payment via App Store. Cancel anytime.',
-  'subscription.footerRevenueCat': 'Payment and subscription managed by the App Store. Cancel anytime from Settings.',
-  'subscription.restorePurchases': 'Restore Purchases',
-  'subscription.restored': 'Purchases Restored',
-  'subscription.restoredMessage': 'Your subscription has been restored!',
-  'subscription.noPurchases': 'No Purchases Found',
-  'subscription.noPurchasesMessage': 'No previous purchases were found for this account.',
-  'subscription.success': 'Success!',
-  'subscription.successMessage': 'Your subscription is now active!',
-  'subscription.error': 'Payment Failed',
-  'subscription.errorMessage': 'Please try again',
 
   // Clients Screen
   'clients.title': 'Clients',
@@ -195,10 +158,4 @@ export const en: TranslationKeys = {
   'tab.tasks': 'Tasks',
   'tab.profile': 'Profile',
 
-  // Trial Banner
-  'trial.endingSoon': 'Trial ending soon',
-  'trial.daysLeft': 'days left',
-  'trial.tapToUpgrade': 'Tap to upgrade to PRO',
-  'trial.expired': 'Trial expired',
-  'trial.subscribeNow': 'Subscribe to continue using all features',
 };

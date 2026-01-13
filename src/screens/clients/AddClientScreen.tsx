@@ -111,7 +111,7 @@ export default function AddClientScreen({ navigation, route }: any) {
       }
     } catch (error: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Error', error.message);
+      Alert.alert('Error', (error as any).message);
     } finally {
       setLoading(false);
     }
@@ -140,7 +140,7 @@ export default function AddClientScreen({ navigation, route }: any) {
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               setShowDeleteSuccessModal(true);
             } catch (error: any) {
-              Alert.alert('Error', error.message);
+              Alert.alert('Error', (error as any).message);
             }
           },
         },

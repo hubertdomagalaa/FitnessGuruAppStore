@@ -15,12 +15,6 @@ export interface ProfileStats {
   avgAttendanceRate: number;
 }
 
-export interface SubscriptionStatus {
-  status: 'trial' | 'active' | 'expired';
-  isActive: boolean;
-  daysLeft: number;
-}
-
 export const profileService = {
   // Get coach profile
   async getCoachProfile(userId: string): Promise<CoachProfile | null> {
@@ -80,8 +74,8 @@ export const profileService = {
         phone: data.phone,
         since: new Date(data.created_at).getFullYear().toString(),
       };
-    } catch (error) {
-      console.error('Error fetching coach profile:', error);
+    } catch (error: any) {
+      console.error('Error fetching coach profile:', (error as any).message);
       return null;
     }
   },
@@ -93,7 +87,7 @@ export const profileService = {
         .from('coach_statistics')
         .select('*')
         .eq('coach_id', userId)
-        .maybeSingle(); // Changed from .single() to handle 0 rows gracefully
+        .maybeSingle(); 
 
       // If no data, return zeros (coach exists but has no stats yet)
       if (!data) {
@@ -119,8 +113,8 @@ export const profileService = {
         totalClients: data.total_clients || 0,
         avgAttendanceRate: data.avg_attendance_rate || 0,
       };
-    } catch (error) {
-      console.error('Error fetching profile stats:', error);
+    } catch (error: any) {
+      console.error('Error fetching profile stats:', (error as any).message);
       return {
         totalSessions: 0,
         totalClients: 0,
@@ -150,81 +144,9 @@ export const profileService = {
 
       if (error) throw error;
       return true;
-    } catch (error) {
-      console.error('Error updating profile:', error);
+    } catch (error: any) {
+      console.error('Error updating profile:', (error as any).message);
       return false;
     }
   },
-
-  // Get subscription status
-  async getSubscriptionStatus(userId: string): Promise<SubscriptionStatus> {
-    try {
-      const { data, error } = await supabase
-        .from('coaches')
-        .select('subscription_status, trial_ends_at, subscription_ends_at')
-        .eq('id', userId)
-        .single();
-
-      if (error || !data) {
-        console.error('Error fetching subscription status:', error);
-        return {
-          status: 'trial',
-          isActive: true,
-          daysLeft: 30,
-        };
-      }
-
-      const now = new Date();
-      let status: 'trial' | 'active' | 'expired' = 'trial';
-      let isActive = false;
-      let daysLeft = 0;
-
-      // Check if user has active subscription
-      if (data.subscription_status === 'active' && data.subscription_ends_at) {
-        const subscriptionEnd = new Date(data.subscription_ends_at);
-        if (subscriptionEnd > now) {
-          status = 'active';
-          isActive = true;
-          daysLeft = Math.ceil((subscriptionEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-        } else {
-          status = 'expired';
-          isActive = false;
-          daysLeft = 0;
-        }
-      }
-      // Check if user is on trial
-      else if (data.subscription_status === 'trial' && data.trial_ends_at) {
-        const trialEnd = new Date(data.trial_ends_at);
-        if (trialEnd > now) {
-          status = 'trial';
-          isActive = true;
-          daysLeft = Math.ceil((trialEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-        } else {
-          status = 'expired';
-          isActive = false;
-          daysLeft = 0;
-        }
-      }
-      // Expired or no subscription
-      else {
-        status = 'expired';
-        isActive = false;
-        daysLeft = 0;
-      }
-
-      return {
-        status,
-        isActive,
-        daysLeft,
-      };
-    } catch (error) {
-      console.error('Error fetching subscription status:', error);
-      return {
-        status: 'trial',
-        isActive: true,
-        daysLeft: 30,
-      };
-    }
-  },
 };
-

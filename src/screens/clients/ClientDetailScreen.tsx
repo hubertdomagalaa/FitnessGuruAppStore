@@ -91,7 +91,7 @@ export default function ClientDetailScreen({ navigation, route }: any) {
       setPhotos((clientData.photos as ClientPhoto[]) || []);
       setNotes(clientData.notes || '');
     } catch (error: any) {
-      showAlert('Error', error.message);
+      showAlert('Error', (error as any).message);
     } finally {
       setLoading(false);
     }

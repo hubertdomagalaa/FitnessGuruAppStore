@@ -26,7 +26,6 @@ import PaymentAlertsScreen from '../screens/payments/PaymentAlertsScreen';
 
 // NEW Screens
 import ProfileScreen from '../screens/profile/ProfileScreen';
-import SubscriptionScreen from '../screens/subscription/SubscriptionScreen';
 import TaskBoardScreen from '../screens/tasks/TaskBoardScreen';
 
 const Stack = createStackNavigator();
@@ -196,11 +195,6 @@ function MainStack() {
       <Stack.Screen
         name="ClientDetail"
         component={ClientDetailScreen}
-        options={{ headerShown: false }}
-      />
-      <Stack.Screen
-        name="Subscription"
-        component={SubscriptionScreen}
         options={{ headerShown: false }}
       />
     </Stack.Navigator>

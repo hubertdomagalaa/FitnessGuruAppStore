@@ -27,8 +27,8 @@ export const clientService = {
 
       if (error) throw error;
       return data || [];
-    } catch (error) {
-      console.error('Error fetching clients:', error);
+    } catch (error: any) {
+      console.error('Error fetching clients:', (error as any).message);
       return [];
     }
   },
@@ -44,7 +44,7 @@ export const clientService = {
 
       if (error) throw error;
       return data;
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error fetching client stats:', error);
       return null;
     }
@@ -59,8 +59,8 @@ export const clientService = {
 
       if (error) throw error;
       return true;
-    } catch (error) {
-      console.error('Error creating client:', error);
+    } catch (error: any) {
+      console.error('Error creating client:', (error as any).message);
       return false;
     }
   },
@@ -75,8 +75,8 @@ export const clientService = {
 
       if (error) throw error;
       return true;
-    } catch (error) {
-      console.error('Error updating client:', error);
+    } catch (error: any) {
+      console.error('Error updating client:', (error as any).message);
       return false;
     }
   },

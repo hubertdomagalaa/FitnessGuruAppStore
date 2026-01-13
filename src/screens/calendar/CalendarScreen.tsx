@@ -20,8 +20,6 @@ import Animated, {
     useSharedValue,
     withSpring,
 } from 'react-native-reanimated';
-import TrialBanner from '../../components/ui/TrialBanner';
-import TrialWelcomeModal from '../../components/ui/TrialWelcomeModal';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { sessionService } from '../../services/sessionService';
@@ -84,8 +82,8 @@ export default function CalendarScreen({ navigation }: any) {
           setShowWelcomeModal(true);
         }, 1000);
       }
-    } catch (error) {
-      console.error('Error checking first login:', error);
+    } catch (error: any) {
+      console.error('Error fetching sessions:', (error as any).message);
     }
   };
 
@@ -93,8 +91,8 @@ export default function CalendarScreen({ navigation }: any) {
     setShowWelcomeModal(false);
     try {
       await AsyncStorage.setItem('hasSeenWelcome', 'true');
-    } catch (error) {
-      console.error('Error saving welcome flag:', error);
+    } catch (error: any) {
+      console.error('Error updating session status:', (error as any).message);
     }
   };
 
@@ -217,15 +215,6 @@ export default function CalendarScreen({ navigation }: any) {
   return (
     <GestureHandlerRootView style={styles.container}>
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-        {/* Trial Banner */}
-        <TrialBanner navigation={navigation} />
-        
-        {/* Trial Welcome Modal */}
-        <TrialWelcomeModal 
-          visible={showWelcomeModal}
-          onClose={handleCloseWelcome}
-        />
-        
         {/* Header */}
         <View style={styles.header}>
           <View>

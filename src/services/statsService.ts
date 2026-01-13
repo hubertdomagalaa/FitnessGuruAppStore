@@ -60,8 +60,8 @@ export const statsService = {
         monthlyRevenue: data.monthly_revenue || 0,
         totalSessions: data.total_sessions || 0,
       };
-    } catch (error) {
-      console.error('Error fetching coach stats:', error);
+    } catch (error: any) {
+      console.error('Error fetching dashboard stats:', (error as any).message);
       return {
         totalClients: 0,
         activeClients: 0,
@@ -120,7 +120,7 @@ export const statsService = {
         sessions: dataByDay[day].sessions,
         attendance: dataByDay[day].attendance,
       }));
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error fetching weekly data:', error);
       return [];
     }
@@ -146,7 +146,7 @@ export const statsService = {
       const colors: { [key: string]: string } = {
         'Basic': '#9CA3AF',
         'Standard': '#3B82F6',
-        'Premium': '#8B5CF6',
+        'Pro': '#8B5CF6',
         'Personal Training': '#F59E0B',
       };
 
@@ -155,8 +155,8 @@ export const statsService = {
         count,
         color: colors[type] || '#9CA3AF',
       }));
-    } catch (error) {
-      console.error('Error fetching membership distribution:', error);
+    } catch (error: any) {
+      console.error('Error fetching membership distribution:', (error as any).message);
       return [];
     }
   },

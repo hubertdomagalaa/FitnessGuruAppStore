@@ -48,9 +48,14 @@ export default function TaskBoardScreen({ navigation }: any) {
   // Fetch tasks
   const fetchTasks = useCallback(async () => {
     if (!user) return;
-    const data = await taskService.getTasks(user.id);
-    setTasks(data);
-    setLoading(false);
+    try {
+      const data = await taskService.getTasks(user.id);
+      setTasks(data);
+    } catch (err: any) {
+      console.error('Error fetching tasks:', err.message);
+    } finally {
+      setLoading(false);
+    }
   }, [user]);
 
   useFocusEffect(
@@ -75,10 +80,14 @@ export default function TaskBoardScreen({ navigation }: any) {
 
   // Handlers
   const handleToggleComplete = async (task: Task) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const { success } = await taskService.toggleComplete(task.id, task.is_completed);
-    if (success) {
-      fetchTasks();
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      const { success } = await taskService.toggleComplete(task.id, task.is_completed);
+      if (success) {
+        fetchTasks();
+      }
+    } catch (err: any) {
+      console.error('Error toggling task:', err.message);
     }
   };
 
@@ -98,10 +107,14 @@ export default function TaskBoardScreen({ navigation }: any) {
           style: 'destructive',
           onPress: async () => {
             hideAlert();
-            const { success } = await taskService.deleteTask(task.id);
-            if (success) {
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              fetchTasks();
+            try {
+              const { success } = await taskService.deleteTask(task.id);
+              if (success) {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                fetchTasks();
+              }
+            } catch (err: any) {
+              console.error('Error deleting task:', err.message);
             }
           },
         },
@@ -111,20 +124,30 @@ export default function TaskBoardScreen({ navigation }: any) {
 
   const handleCreateTask = async (data: CreateTaskInput) => {
     if (!user) return;
-    const { error } = await taskService.createTask(user.id, data);
-    if (!error) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      fetchTasks();
+    try {
+      const { error } = await taskService.createTask(user.id, data);
+      if (!error) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        fetchTasks();
+      }
+    } catch (err: any) {
+      console.error('Error creating task:', err.message);
     }
   };
 
   const handleUpdateTask = async (data: UpdateTaskInput) => {
     if (!editingTask) return;
-    const { error } = await taskService.updateTask(editingTask.id, data);
-    if (!error) {
-      fetchTasks();
+    try {
+      const { error } = await taskService.updateTask(editingTask.id, data);
+      if (!error) {
+        fetchTasks();
+      }
+    } catch (err: any) {
+      console.error('Error updating task:', err.message);
+    } finally {
+      setLoading(false);
+      setEditingTask(null);
     }
-    setEditingTask(null);
   };
 
   const handleEdit = (task: Task) => {
@@ -149,10 +172,14 @@ export default function TaskBoardScreen({ navigation }: any) {
           onPress: async () => {
             hideAlert();
             if (!user) return;
-            const { success } = await taskService.deleteCompletedTasks(user.id);
-            if (success) {
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              fetchTasks();
+            try {
+              const { success } = await taskService.deleteCompletedTasks(user.id);
+              if (success) {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                fetchTasks();
+              }
+            } catch (err: any) {
+              console.error('Error clearing tasks:', err.message);
             }
           },
         },
@@ -354,7 +381,13 @@ export default function TaskBoardScreen({ navigation }: any) {
           setShowModal(false);
           setEditingTask(null);
         }}
-        onSave={editingTask ? handleUpdateTask : handleCreateTask}
+        onSave={(data) => {
+          if (editingTask) {
+            handleUpdateTask(data as UpdateTaskInput);
+          } else {
+            handleCreateTask(data as CreateTaskInput);
+          }
+        }}
         editingTask={editingTask}
         onDelete={() => {
           if (editingTask) {

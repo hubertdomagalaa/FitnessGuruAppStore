@@ -106,7 +106,7 @@ export default function AttendanceScreen({ navigation, route }: any) {
       setFilteredClients(clientsData || []);
       setAttendance(attendanceMap);
     } catch (error: any) {
-      Alert.alert('Error', error.message);
+      Alert.alert('Error', (error as any).message);
     } finally {
       setLoading(false);
     }
@@ -169,7 +169,7 @@ export default function AttendanceScreen({ navigation, route }: any) {
       setShowSuccessModal(true);
     } catch (error: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Error', error.message);
+      Alert.alert('Error', (error as any).message);
     } finally {
       setSaving(false);
     }

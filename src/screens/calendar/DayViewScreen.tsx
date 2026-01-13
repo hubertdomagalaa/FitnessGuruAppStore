@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+    Alert,
     Dimensions,
     ScrollView,
     StyleSheet,
@@ -140,8 +141,8 @@ export default function DayViewScreen({ route, navigation }: any) {
       if (error) throw error;
 
       setSessions(data || []);
-    } catch (error) {
-      console.error('Error fetching sessions:', error);
+    } catch (error: any) {
+      Alert.alert('Error', (error as any).message);
     } finally {
       setLoading(false);
     }

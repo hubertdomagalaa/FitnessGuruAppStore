@@ -87,8 +87,8 @@ class PhotoUploadService {
         url: urlData.publicUrl,
         path: filePath,
       };
-    } catch (error) {
-      console.error('Error uploading photo:', error);
+    } catch (error: any) {
+      console.error('Error uploading to Supabase:', (error as any).message);
       throw error;
     }
   }
@@ -108,7 +108,7 @@ class PhotoUploadService {
       }
 
       return true;
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error deleting photo:', error);
       return false;
     }
@@ -152,8 +152,8 @@ class PhotoUploadService {
       if (updateError) throw updateError;
 
       return true;
-    } catch (error) {
-      console.error('Error adding photo to client:', error);
+    } catch (error: any) {
+      console.error('Error linking photo to client:', (error as any).message);
       return false;
     }
   }
@@ -192,7 +192,7 @@ class PhotoUploadService {
       await this.deletePhoto(photoId);
 
       return true;
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error removing photo from client:', error);
       return false;
     }
@@ -228,7 +228,7 @@ class PhotoUploadService {
         url: uploadResult.url,
         uploaded_at: new Date().toISOString(),
       };
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error in pickAndUploadPhoto:', error);
       return null;
     }

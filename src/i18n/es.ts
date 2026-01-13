@@ -44,10 +44,6 @@ export const es: TranslationKeys = {
   'profile.subtitle': 'Gestione su cuenta',
   'profile.sessions': 'Sesiones',
   'profile.clients': 'Clientes',
-  'profile.subscription': 'Suscripción',
-  'profile.freePlan': 'Plan Gratuito',
-  'profile.upgradeDesc': '¡Actualice a Profesional para clientes ilimitados y funciones avanzadas!',
-  'profile.upgradeToPro': 'Actualizar a Pro',
   'profile.privacySecurity': 'Privacidad y Seguridad',
   'profile.privacyDesc': 'Su información de protección de datos y seguridad',
   'profile.logout': 'Cerrar Sesión',
@@ -73,39 +69,6 @@ export const es: TranslationKeys = {
   'privacy.gotIt': 'Entendido',
 
 
-
-  // Subscription Screen
-  'subscription.title': 'Actualizar a PRO',
-  'subscription.subtitle': 'Desbloquee funciones ilimitadas y haga crecer su negocio',
-  'subscription.monthly': 'Mensual',
-  'subscription.annual': 'Anual',
-  'subscription.month': 'mes',
-  'subscription.year': 'año',
-  'subscription.flexible': 'Flexible',
-  'subscription.bestValue': 'MEJOR VALOR',
-  'subscription.save78': 'Ahorre 78 zł (¡2 meses gratis!)',
-  'subscription.subscribeMonthly': 'Suscribirse Mensualmente',
-  'subscription.subscribeYearly': 'Suscribirse Anualmente',
-  'subscription.included': 'Qué está incluido',
-  'subscription.unlimitedClients': 'Clientes ilimitados',
-  'subscription.analytics': 'Análisis y estadísticas avanzadas',
-  'subscription.paymentTracking': 'Seguimiento de pagos',
-  'subscription.customColors': 'Colores de sesión personalizados',
-  'subscription.prioritySupport': 'Soporte prioritario',
-  'subscription.exportData': 'Exportar datos',
-  'subscription.paymentMethods': 'Métodos de Pago Aceptados',
-  'subscription.card': 'Tarjeta',
-  'subscription.footer': 'Pago seguro a través de App Store. Cancele en cualquier momento.',
-  'subscription.footerRevenueCat': 'Pago y suscripción gestionados por App Store. Cancele en cualquier momento desde Configuración.',
-  'subscription.restorePurchases': 'Restaurar Compras',
-  'subscription.restored': 'Compras Restauradas',
-  'subscription.restoredMessage': '¡Su suscripción ha sido restaurada!',
-  'subscription.noPurchases': 'No se encontraron compras',
-  'subscription.noPurchasesMessage': 'No se encontraron compras anteriores para esta cuenta.',
-  'subscription.success': '¡Éxito!',
-  'subscription.successMessage': '¡Su suscripción está activa ahora!',
-  'subscription.error': 'Pago Fallido',
-  'subscription.errorMessage': 'Por favor inténtelo de nuevo',
 
   // Clients Screen
   'clients.title': 'Clientes',
@@ -195,10 +158,4 @@ export const es: TranslationKeys = {
   'tab.tasks': 'Tareas',
   'tab.profile': 'Perfil',
 
-  // Trial Banner
-  'trial.endingSoon': 'La prueba termina pronto',
-  'trial.daysLeft': 'días restantes',
-  'trial.tapToUpgrade': 'Toque para actualizar a PRO',
-  'trial.expired': 'Prueba expirada',
-  'trial.subscribeNow': 'Suscríbase para continuar usando todas las funciones',
 };

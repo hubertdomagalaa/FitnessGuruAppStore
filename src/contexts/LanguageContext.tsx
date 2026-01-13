@@ -38,8 +38,8 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       if (saved && (saved in translations)) {
         setLanguageState(saved as Language);
       }
-    } catch (error) {
-      console.error('Error loading language:', error);
+    } catch (error: any) {
+      console.error('Error loading language:', (error as any).message);
     }
   };
 
@@ -47,8 +47,8 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     try {
       await AsyncStorage.setItem('language', lang);
       setLanguageState(lang);
-    } catch (error) {
-      console.error('Error saving language:', error);
+    } catch (error: any) {
+      console.error('Error saving language:', (error as any).message);
     }
   };
 

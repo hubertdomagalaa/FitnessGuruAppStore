@@ -68,8 +68,8 @@ export default function StatsScreen() {
       setStats(statsData);
       setWeeklyData(weekly);
       setMembershipData(membership);
-    } catch (error) {
-      console.error('Error fetching stats:', error);
+    } catch (error: any) {
+      console.error('Error loading stats:', (error as any).message);
     } finally {
       setLoading(false);
     }
@@ -193,8 +193,8 @@ export default function StatsScreen() {
 
         setPaymentChartData(chartData);
       }
-    } catch (error) {
-      console.error('Error fetching payment data:', error);
+    } catch (error: any) {
+      console.error('Error handling chart interaction:', (error as any).message);
       Alert.alert('Błąd', 'Nie udało się pobrać danych o płatnościach');
     } finally {
       setLoadingPaymentData(false);
@@ -308,7 +308,7 @@ export default function StatsScreen() {
         <Card style={styles.card}>
           <CardHeader>
             <View style={styles.cardTitleRow}>
-              <Ionicons name="alert-circle" size={20} color={colors.error} />
+              <Ionicons name="alert-circle" size={20} color={colors.destructive} />
               <CardTitle>Nieopłaceni Klienci</CardTitle>
             </View>
           </CardHeader>

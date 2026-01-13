@@ -17,7 +17,6 @@ import LanguagePickerModal from '../../components/ui/LanguagePickerModal';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { useSubscription } from '../../hooks/useSubscription';
 import { CoachProfile, profileService, ProfileStats } from '../../services/profileService';
 import { colors as defaultColors } from '../../theme/colors';
 
@@ -27,8 +26,6 @@ export default function ProfileScreen({ navigation }: any) {
   const colors = defaultColors; // Always use dark theme
   const [profile, setProfile] = useState<CoachProfile | null>(null);
   const [stats, setStats] = useState<ProfileStats | null>(null);
-  // Use the comprehensive subscription hook
-  const subscription = useSubscription();
   const [loading, setLoading] = useState(true);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showLanguageModal, setShowLanguageModal] = useState(false);
@@ -51,8 +48,7 @@ export default function ProfileScreen({ navigation }: any) {
 
       setProfile(profileData);
       setStats(statsData);
-      // Subscription handled by hook
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error fetching profile:', error);
     } finally {
       setLoading(false);
@@ -71,7 +67,7 @@ export default function ProfileScreen({ navigation }: any) {
           onPress: async () => {
             try {
               await signOut();
-            } catch (error) {
+            } catch (error: any) {
               Alert.alert('Error', 'Failed to logout');
             }
           },
@@ -94,7 +90,7 @@ export default function ProfileScreen({ navigation }: any) {
                    language === 'de' ? 'Deutsch' : 
                    language === 'es' ? 'Español' : 
                    language === 'fr' ? 'Français' : 
-                   language === 'it' ? 'Italiano' : language.toUpperCase(),
+                   language === 'it' ? 'Italiano' : (language as string).toUpperCase(),
       onPress: () => setShowLanguageModal(true),
     },
     {
@@ -127,38 +123,6 @@ export default function ProfileScreen({ navigation }: any) {
         .slice(0, 2)
     : 'NA';
 
-  // Get premium button config
-  const getPremiumButtonConfig = () => {
-    if (!subscription) {
-      return { text: 'Trial', color: colors.primary, bgColor: `${colors.primary}20` };
-    }
-
-    if (subscription.status === 'active') {
-      return { 
-        text: `Premium ✓`, 
-        color: colors.primary, 
-        bgColor: `${colors.primary}20` 
-      };
-    }
-
-    if (subscription.status === 'trial') {
-      return { 
-        text: `Trial (${subscription.daysLeft}d)`, 
-        color: colors.primary, 
-        bgColor: `${colors.primary}20` 
-      };
-    }
-
-    return { 
-      text: 'Get Premium', 
-      color: colors.destructive, 
-      bgColor: `${colors.destructive}20` 
-    };
-  };
-
-  const premiumConfig = getPremiumButtonConfig();
-  const isPremium = subscription?.status === 'active';
-
   return (
     <>
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
@@ -169,60 +133,8 @@ export default function ProfileScreen({ navigation }: any) {
             <Text style={styles.title}>{t('profile.title')}</Text>
             <Text style={styles.subtitle}>{t('profile.subtitle')}</Text>
           </View>
-          <TouchableOpacity
-            style={[styles.premiumButton, { backgroundColor: premiumConfig.bgColor }]}
-            onPress={() => {
-              if (!isPremium) {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                navigation.navigate('Subscription');
-              }
-            }}
-            activeOpacity={isPremium ? 1 : 0.7}
-          >
-            <Text style={[styles.premiumButtonText, { color: premiumConfig.color }]}>
-              {premiumConfig.text}
-            </Text>
-          </TouchableOpacity>
         </View>
       </View>
-
-      {/* Subscription Days Left Indicator */}
-      <Animated.View entering={FadeInUp.delay(50)}>
-        <Card style={[styles.subscriptionStatusCard, { 
-          borderColor: subscription.daysLeft <= 0 ? colors.destructive : (subscription.daysLeft <= 3 ? colors.warning : colors.success),
-          backgroundColor: subscription.daysLeft <= 0 ? `${colors.destructive}10` : (subscription.daysLeft <= 3 ? `${colors.warning}10` : `${colors.success}10`)
-        }]}>
-          <CardContent style={styles.subscriptionStatusContent}>
-            <Ionicons 
-              name={subscription.daysLeft <= 0 ? "close-circle" : (subscription.daysLeft <= 3 ? "alert-circle" : "checkmark-circle")} 
-              size={24} 
-              color={subscription.daysLeft <= 0 ? colors.destructive : (subscription.daysLeft <= 3 ? colors.warning : colors.success)} 
-            />
-            <View style={styles.subscriptionStatusTextContainer}>
-              <Text style={styles.subscriptionStatusTitle}>
-                {subscription.daysLeft <= 0 
-                  ? t('subscription.expired')
-                  : (subscription.status === 'trial' ? t('subscription.trialActive') : t('subscription.subscriptionActive'))
-                }
-              </Text>
-              <Text style={styles.subscriptionStatusDays}>
-                {subscription.daysLeft <= 0 
-                  ? t('subscription.expiredMessage')
-                  : t('subscription.daysRemaining').replace('{0}', Math.max(0, subscription.daysLeft).toString())
-                }
-              </Text>
-            </View>
-            {subscription.daysLeft <= 7 && (
-               <TouchableOpacity
-                  style={styles.renewButton}
-                  onPress={() => navigation.navigate('Subscription')}
-               >
-                 <Text style={styles.renewButtonText}>{t('subscription.renew')}</Text>
-               </TouchableOpacity>
-            )}
-          </CardContent>
-        </Card>
-      </Animated.View>
 
       {/* Profile Card */}
       <Animated.View entering={FadeInUp.delay(100)}>
@@ -269,47 +181,7 @@ export default function ProfileScreen({ navigation }: any) {
         </Card>
       </Animated.View>
 
-      {/* Subscription Card - Only show if not premium */}
-      {!isPremium && (
-        <Animated.View entering={FadeInUp.delay(200)}>
-          <TouchableOpacity 
-            style={styles.subscriptionCard}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              navigation.navigate('Subscription');
-            }}
-            activeOpacity={0.95}
-          >
-            <LinearGradient
-              colors={[colors.primary, '#00CC77', colors.primary]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.subscriptionGradient}
-            >
-              <View style={styles.subscriptionContent}>
-                <View style={styles.subscriptionLeft}>
-                  <Text style={styles.subscriptionHeadline}>Unlock Premium 🚀</Text>
-                  <Text style={styles.subscriptionSubtext}>
-                    ✓ Unlimited clients{'\n'}
-                    ✓ Advanced analytics{'\n'}
-                    ✓ Cloud sync{'\n'}
-                    ✓ Priority support
-                  </Text>
-                </View>
-                <View style={styles.subscriptionRight}>
-                  <View style={styles.subscriptionCTA}>
-                    <Text style={styles.subscriptionCTAText}>Upgrade</Text>
-                    <Ionicons name="arrow-forward-circle" size={24} color={colors.background} />
-                  </View>
-                  <Text style={styles.subscriptionPrice}>From 39 zł/mo</Text>
-                </View>
-              </View>
-            </LinearGradient>
-          </TouchableOpacity>
-        </Animated.View>
-      )}
-
-      {/* Menu Items */}
+      {/* Profile Card */}
       <View style={styles.menuContainer}>
         {menuItems.map((item, index) => (
           <Animated.View key={item.label} entering={FadeInLeft.delay(index * 50)}>
@@ -469,16 +341,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: defaultColors.textSecondary,
   },
-  premiumButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    marginLeft: 12,
-  },
-  premiumButtonText: {
-    fontSize: 12,
-    fontFamily: 'Poppins-SemiBold',
-  },
   profileCard: {
     marginHorizontal: 16,
     marginBottom: 16,
@@ -627,66 +489,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: defaultColors.textSecondary,
   },
-  subscriptionCard: {
-    marginHorizontal: 16,
-    marginBottom: 16,
-    borderRadius: 20,
-    overflow: 'hidden',
-    elevation: 8,
-    shadowColor: defaultColors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-  },
-  subscriptionGradient: {
-    padding: 20,
-    minHeight: 140,
-  },
-  subscriptionContent: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  subscriptionLeft: {
-    flex: 1,
-  },
-  subscriptionHeadline: {
-    fontSize: 22,
-    fontFamily: 'Poppins-Bold',
-    color: defaultColors.background,
-    marginBottom: 12,
-  },
-  subscriptionSubtext: {
-    fontSize: 12,
-    fontFamily: 'Poppins-Medium',
-    color: defaultColors.background,
-    lineHeight: 20,
-    opacity: 0.95,
-  },
-  subscriptionRight: {
-    alignItems: 'flex-end',
-  },
-  subscriptionCTA: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 25,
-    marginBottom: 8,
-  },
-  subscriptionCTAText: {
-    fontSize: 14,
-    fontFamily: 'Poppins-SemiBold',
-    color: defaultColors.background,
-  },
-  subscriptionPrice: {
-    fontSize: 11,
-    fontFamily: 'Poppins-Medium',
-    color: defaultColors.background,
-    opacity: 0.9,
-  },
   logoutButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -808,40 +610,6 @@ const styles = StyleSheet.create({
   },
   modalButtonText: {
     fontSize: 16,
-    fontFamily: 'Poppins-SemiBold',
-    color: defaultColors.background,
-  },
-  subscriptionStatusCard: {
-    marginHorizontal: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-  },
-  subscriptionStatusContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    gap: 12,
-  },
-  subscriptionStatusTextContainer: {
-    flex: 1,
-  },
-  subscriptionStatusTitle: {
-    fontSize: 14,
-    fontFamily: 'Poppins-SemiBold',
-    color: defaultColors.textPrimary,
-  },
-  subscriptionStatusDays: {
-    fontSize: 12,
-    color: defaultColors.textSecondary,
-  },
-  renewButton: {
-    backgroundColor: defaultColors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  renewButtonText: {
-    fontSize: 12,
     fontFamily: 'Poppins-SemiBold',
     color: defaultColors.background,
   },

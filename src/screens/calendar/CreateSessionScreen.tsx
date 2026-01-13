@@ -100,7 +100,7 @@ export default function CreateSessionScreen({ navigation, route }: any) {
       setShowSuccessModal(true);
     } catch (error: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Error', error.message);
+      Alert.alert('Error', (error as any).message);
     } finally {
       setLoading(false);
     }

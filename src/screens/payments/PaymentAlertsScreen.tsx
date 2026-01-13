@@ -104,7 +104,6 @@ export default function PaymentAlertsScreen({ navigation }: any) {
     setAlertConfig({
       visible: true,
       title,
-      title,
       message,
       buttons: buttons || [{ text: t('common.ok'), onPress: hideAlert }],
     });
@@ -201,7 +200,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
       const overdue = (clients || []).reduce((sum, c) => sum + c.balance_owed, 0);
       setTotalOverdue(overdue);
     } catch (error: any) {
-      showAlert('Error', error.message);
+      showAlert('Error', (error as any).message);
     } finally {
       setLoading(false);
     }
@@ -325,7 +324,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
 
         setPaymentChartData(chartData);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error fetching payment data:', error);
     } finally {
       setLoadingPaymentData(false);
@@ -390,7 +389,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
       fetchData();
     } catch (error: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Error', error.message);
+      Alert.alert('Error', (error as any).message);
     }
   };
 
@@ -422,7 +421,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
       fetchAllClients();
     } catch (error: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Error', error.message);
+      Alert.alert('Error', (error as any).message);
     }
   };
 
@@ -462,7 +461,7 @@ export default function PaymentAlertsScreen({ navigation }: any) {
               fetchData();
             } catch (error: any) {
               // We can show alert again if error happens
-               setTimeout(() => showAlert('Error', error.message), 500);
+               setTimeout(() => showAlert('Error', (error as any).message), 500);
             }
           },
         },

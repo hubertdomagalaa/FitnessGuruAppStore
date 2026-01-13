@@ -47,7 +47,7 @@ export default function LoginScreen({ navigation }: any) {
         Alert.alert('Success', 'Account created successfully!');
       }
     } catch (error: any) {
-      Alert.alert('Error', error.message || 'Authentication failed');
+      Alert.alert('Error', (error as any).message || 'Authentication failed');
     } finally {
       setLoading(false);
     }
