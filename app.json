@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "FitnessGuru",
+    "name": "FitnessBusiness",
     "slug": "fitnessguru",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -18,9 +18,13 @@
       "**/*"
     ],
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.hubertdomagalaa.fitnessguru",
-      "buildNumber": "1.0.0"
+      "buildNumber": "2",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "FitnessGuru needs access to your photo library to upload client progress photos and track their fitness journey.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
